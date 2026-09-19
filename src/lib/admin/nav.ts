@@ -98,6 +98,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['manageKnowledgeDirectory'],
       },
       {
+        href: '/admin/paths',
+        label: 'Learning paths',
+        blurb: 'What somebody is walked through when they arrive somewhere new.',
+        needs: ['manageLearningPaths'],
+      },
+      {
         href: '/admin/directories',
         label: 'Directories',
         blurb: 'Embassies and visa advice — where a member turns up, and what we said the rules were.',
