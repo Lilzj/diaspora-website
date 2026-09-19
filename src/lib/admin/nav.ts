@@ -133,6 +133,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['paymentsManageAny'],
       },
       {
+        href: '/admin/money',
+        label: 'Money rules',
+        blurb: 'What this deployment can do with money, and the versioned rules it does it under.',
+        needs: ['policiesReadFinancial'],
+      },
+      {
         href: '/admin/advertising',
         label: 'Advertising',
         blurb: 'Campaigns waiting to be approved or rejected.',

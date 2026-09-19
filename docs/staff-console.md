@@ -61,6 +61,11 @@ seeing a door that will not open.
 | `/admin/providers` | `providers:administer` | Suspend, reinstate, and fill the featured carousel. |
 | `/admin/notifications` | `notifications.templates:read` | Whether messages arrive, and what they say. |
 | `/admin/refunds` | `financial:payments:manage:any` | Members asking for their money back. |
+| `/admin/countries` | `guides:knowledge:directory:manage` | Where a member lands when they pick where they are going. |
+| `/admin/featured` | `guides:feature` | Everything the platform is promoting, in its own name. |
+| `/admin/catalogues` | `marketplace:categories:manage` | The shelves everything is filed into. |
+| `/admin/ranking` | `recommendations.strategies:read` | What the platform decides to show people. |
+| `/admin/money` | `financial:policies:read` | What this deployment can do with money. Read-only. |
 | `/admin/advertising` | `financial:advertising:read` | Campaigns waiting to be approved or rejected. |
 | `/admin/operations` | `platform:operations:read` | Health, workers, flags and the outbox. Read-only. |
 
@@ -97,6 +102,17 @@ relevant page therefore says out loud.
 - **An unconfirmed issuing authority is a queue of notices that cannot go out.** The platform
   refuses to publish a notice naming a body Trust has not confirmed, so the authorities page is
   about unblocking publication rather than tidying records.
+- **A financial policy is never edited.** Publishing writes a new version and closes the old one, so
+  every historical charge still points at the rule it was actually charged under.
+- **Restoring an archived country brings it back unpublished.** Publishing is a second decision, so
+  a country retired for a reason does not reappear in front of readers because somebody undid the
+  retirement.
+- **Registration is not coverage.** A settlement provider being registered says the deployment does
+  payouts somewhere; whether one can be routed is a separate answer, and it is the one the money
+  page reports.
+- **A configured ranking key nothing implements adds a silent zero** to every score on its surface,
+  and a policy key nothing implements enforces nothing. Neither reports an error anywhere, so the
+  ranking page leads with that rather than with the weights.
 
 ## Words the platform parses
 
@@ -180,6 +196,6 @@ assign roles — were on it until earlier the same week.
 Levers rather than queues, which belong where somebody has to mean it: engaging the kill switch,
 setting a feature flag, replaying a dead letter, changing platform configuration.
 
-Buildable and not yet built: notification categories and routing rules, the recommendation policy
-and strategy surfaces, and the several reference catalogues (marketplace, guides, knowledge,
-community-life, financial products).
+Buildable and not yet built: notification categories and routing rules, learning paths and
+knowledge curation, the visa and embassy directories, the remaining reference catalogues
+(knowledge, community-life, housing, financial products), wallet provisioning and credit grants.

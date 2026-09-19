@@ -86,6 +86,10 @@ export const PERMISSIONS = {
   financialReportingRead: 'financial:reporting:read',
   walletReadAny: 'financial:wallet:read:any',
   paymentsManageAny: 'financial:payments:manage:any',
+  policiesReadFinancial: 'financial:policies:read',
+  policiesManageFinancial: 'financial:policies:manage',
+  walletManage: 'financial:wallet:manage',
+  creditManage: 'financial:credit:manage',
 
   // ── Platform operations ───────────────────────────────────────────────
   operationsRead: 'platform:operations:read',
