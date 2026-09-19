@@ -98,6 +98,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['manageKnowledgeDirectory'],
       },
       {
+        href: '/admin/directories',
+        label: 'Directories',
+        blurb: 'Embassies and visa advice — where a member turns up, and what we said the rules were.',
+        needs: ['manageIntelligenceDirectory', 'manageVisas'],
+      },
+      {
         href: '/admin/authorities',
         label: 'Issuing authorities',
         blurb: 'The bodies notices are attributed to. Nothing publishes in an unconfirmed name.',
