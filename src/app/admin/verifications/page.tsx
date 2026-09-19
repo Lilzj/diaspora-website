@@ -27,9 +27,15 @@ export const metadata = { title: 'Verification' };
 export default async function VerificationQueuePage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; status?: string; overdue?: string; page?: string }>;
+  searchParams: Promise<{
+    type?: string;
+    status?: string;
+    overdue?: string;
+    page?: string;
+    error?: string;
+  }>;
 }) {
-  const { type, status, overdue, page } = await searchParams;
+  const { type, status, overdue, page, error } = await searchParams;
   const { session, permitted } = await requirePermission('reviewVerification', '/admin/verifications');
 
   if (!permitted) {
@@ -56,10 +62,21 @@ export default async function VerificationQueuePage({
 
     const id = String(formData.get('verificationId') ?? '');
     const release = String(formData.get('release') ?? '') === 'true';
-    if (id) {
-      await assignVerification(id, release);
-      revalidatePath('/admin/verifications');
+
+    if (!id) return;
+
+    const outcome = await assignVerification(id, release);
+
+    // The result used to be discarded. Somebody else taking the same submission
+    // a second earlier answers with a refusal, and a page that revalidated
+    // regardless re-rendered as though the claim had worked — so two moderators
+    // would each believe they held it, which is the one thing claiming is for.
+    if (!outcome.ok) {
+      const { redirect } = await import('next/navigation');
+      redirect(`/admin/verifications?error=${encodeURIComponent(outcome.message)}`);
     }
+
+    revalidatePath('/admin/verifications');
   }
 
   return (
@@ -68,6 +85,15 @@ export default async function VerificationQueuePage({
         title="Verification"
         lead="Every verification the platform asks a person to judge — diaspora eligibility, identity documents, proof of address, country residency, and the rest. Taking one tells the team you have it."
       />
+
+      {error ? (
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-coral-300 bg-coral-50 px-4 py-3 text-sm font-medium text-coral-700"
+        >
+          {error}
+        </p>
+      ) : null}
 
       <form className="mb-4 flex flex-wrap items-end gap-3" action="/admin/verifications">
         <label className="text-xs font-bold uppercase tracking-wider text-stone-500">
