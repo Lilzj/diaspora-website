@@ -57,6 +57,10 @@ seeing a door that will not open.
 | `/admin/media` | `media:administer` | Files a scanner refused. |
 | `/admin/insights` | `housing:insight:moderate` | What members wrote about their neighbourhood, waiting to be let through. |
 | `/admin/neighbourhoods` | `housing:neighborhood:manage` | Profiles waiting to be signed off. |
+| `/admin/authorities` | `guides:intelligence:authorities:manage` | The bodies notices are attributed to. |
+| `/admin/providers` | `providers:administer` | Suspend, reinstate, and fill the featured carousel. |
+| `/admin/notifications` | `notifications.templates:read` | Whether messages arrive, and what they say. |
+| `/admin/refunds` | `financial:payments:manage:any` | Members asking for their money back. |
 | `/admin/advertising` | `financial:advertising:read` | Campaigns waiting to be approved or rejected. |
 | `/admin/operations` | `platform:operations:read` | Health, workers, flags and the outbox. Read-only. |
 
@@ -86,6 +90,13 @@ relevant page therefore says out loud.
   reports, and not to be triaged the same way.
 - **Releasing a quarantine overrides a security control**, so the reason is required and kept. It is
   the only thing that will explain, months later, why a flagged file is live.
+- **Approving a refund pays the money back in the same change.** There is no provisional approval
+  and no second step; the platform calls the processor inside the approval.
+- **Featuring earns nothing.** No rating, no completeness score and no payment puts a provider in
+  the carousel — somebody chose it — and only a provider members can actually open may be in one.
+- **An unconfirmed issuing authority is a queue of notices that cannot go out.** The platform
+  refuses to publish a notice naming a body Trust has not confirmed, so the authorities page is
+  about unblocking publication rather than tidying records.
 
 ## Words the platform parses
 
@@ -135,6 +146,40 @@ Deliberately absent, because each is a lever rather than a queue and belongs whe
 mean it: engaging the kill switch, setting a feature flag, replaying a dead letter, changing
 platform configuration.
 
-Not built yet, and worth having: notification templates and delivery retries, provider
-administration, the recommendation policy surfaces, commerce and service catalogue management, and
-badge awards outside the automatic rules.
+## What cannot be built
+
+Some staff capabilities the platform declares gate no route at all. A permission with no endpoint
+is a capability nobody can exercise and nobody can be refused — the console can neither offer it
+nor explain its absence, and a correct refusal looks exactly like a missing feature.
+
+Found by reading every `RequireAuthorization` and every handler-level `[Authorize(Permission = …)]`
+against the declared permission constants (100 of 330 declared strings gate nothing; most of those
+are configuration section names, and these are the staff ones that are not):
+
+| Declared | What it claims to allow |
+| --- | --- |
+| `jobs:moderate`, `jobs:report` | **Jobs has no reporting and no moderation at all.** No report aggregate, no routes, nothing — the only vertical without the loop every other one has. A member who finds a scam job advert cannot report it and staff cannot take it down. |
+| `trust:queue:manage` | Assign and escalate moderation queue items. |
+| `trust:badge:manage` | Award or revoke a badge outside the automatic rules. |
+| `conversations:moderate` | Moderate direct messages. |
+| `community:administer` | Manage reactions and audience rules. |
+| `location:catalog:manage` | Amend the geographic catalogue. |
+| `providers:catalog:administer` | Manage the service category catalogue. |
+| `providers:statistics:read` | Read a provider's statistics. |
+| `notifications.catalog:manage` | Manage notification categories and routing rules. |
+| `marketplace:listing:feature`, `marketplace:listing:edit:any`, `marketplace:seller:manage:any` | Feature and edit any listing; manage any seller. |
+| `community-life:organization:verify`, `community-life:event:edit:any` | Confirm an organization; edit any event. |
+| `recommendations.candidates:read`, `recommendations.operations:run` | Inspect the candidate projection; run a sweep by hand. |
+
+`providers:administer` was on this list until 19 September 2026, when featuring gave it a route.
+The four staff identity permissions — read any user, read any security events, revoke any session,
+assign roles — were on it until earlier the same week.
+
+## What is deliberately absent
+
+Levers rather than queues, which belong where somebody has to mean it: engaging the kill switch,
+setting a feature flag, replaying a dead letter, changing platform configuration.
+
+Buildable and not yet built: notification categories and routing rules, the recommendation policy
+and strategy surfaces, and the several reference catalogues (marketplace, guides, knowledge,
+community-life, financial products).
