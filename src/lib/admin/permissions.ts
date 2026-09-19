@@ -42,6 +42,8 @@ export const PERMISSIONS = {
   verifyNotices: 'guides:intelligence:notices:verify',
   communityLifeModerate: 'community-life:moderate',
   conversationsModerate: 'conversations:moderate',
+  mediaAdminister: 'media:administer',
+  mediaManageProcessing: 'media:processing:manage',
 
   // ── Money ─────────────────────────────────────────────────────────────
   advertisingRead: 'financial:advertising:read',

@@ -92,6 +92,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['verifyNotices'],
       },
       {
+        href: '/admin/media',
+        label: 'Quarantine',
+        blurb: 'Files a scanner refused. Each one is an upload that never appeared.',
+        needs: ['mediaAdminister'],
+      },
+      {
         href: '/admin/neighbourhoods',
         label: 'Neighbourhoods',
         blurb: 'Profiles waiting to be signed off, and the places members find empty.',
