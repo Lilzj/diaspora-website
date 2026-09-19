@@ -62,6 +62,8 @@ seeing a door that will not open.
 | `/admin/notifications` | `notifications.templates:read` | Whether messages arrive, and what they say. |
 | `/admin/refunds` | `financial:payments:manage:any` | Members asking for their money back. |
 | `/admin/countries` | `guides:knowledge:directory:manage` | Where a member lands when they pick where they are going. |
+| `/admin/paths` | `guides:knowledge:paths:manage` | What somebody is walked through when they arrive. |
+| `/admin/directories` | `guides:intelligence:directory:manage` | Embassies and visa advice. |
 | `/admin/featured` | `guides:feature` | Everything the platform is promoting, in its own name. |
 | `/admin/catalogues` | `marketplace:categories:manage` | The shelves everything is filed into. |
 | `/admin/ranking` | `recommendations.strategies:read` | What the platform decides to show people. |
@@ -113,6 +115,12 @@ relevant page therefore says out loud.
 - **A configured ranking key nothing implements adds a silent zero** to every score on its surface,
   and a policy key nothing implements enforces nothing. Neither reports an error anywhere, so the
   ranking page leads with that rather than with the weights.
+- **A published learning path with no required steps cannot be finished**, so the platform can never
+  tell anybody they are ready. It is a reading list wearing the shape of a checklist.
+- **A mission with no emergency number looks like a complete record** until the moment somebody
+  needs that field, which is the worst moment to find out.
+- **Visa advice is either the authority's or our reading of the authority's.** Those are not the
+  same claim, and the page labels which.
 
 ## Words the platform parses
 
@@ -139,11 +147,18 @@ npm run check
 That runs, in order:
 
 - `npx tsc --noEmit`
+- `npm run lint`
 - `node scripts/check-permissions.mjs` — every permission string the console gates on, checked
   against the platform's own permission constants. A permission the platform does not have is the
   quietest possible bug here: the console hides a section, nobody sees an error, and the page simply
-  never appears for anybody. It happened three times while this console was being written. The check
-  skips itself with a note when the backend is not checked out beside this repository.
+  never appears for anybody. It happened three times while this console was being written.
+- `node scripts/check-routes.mjs` — every API path the console calls, checked against the platform's
+  route table. A path the platform does not serve is a 404 the console renders as "The platform has
+  no record of that", which is indistinguishable from an empty queue.
+
+Both checks skip themselves with a note when the backend is not checked out beside this repository,
+and both are mutation-checked: a single-character typo in a permission or a path makes them exit 1
+and name the file.
 
 And separately, because it writes to `.next`:
 
@@ -196,6 +211,6 @@ assign roles — were on it until earlier the same week.
 Levers rather than queues, which belong where somebody has to mean it: engaging the kill switch,
 setting a feature flag, replaying a dead letter, changing platform configuration.
 
-Buildable and not yet built: notification categories and routing rules, learning paths and
-knowledge curation, the visa and embassy directories, the remaining reference catalogues
-(knowledge, community-life, housing, financial products), wallet provisioning and credit grants.
+Buildable and not yet built: knowledge curation (the featured shelf per country), knowledge
+categories, wallet provisioning and credit grants, public holidays, and the financial product
+catalogue.
