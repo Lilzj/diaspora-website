@@ -1,0 +1,210 @@
+import 'server-only';
+
+import { api, type ApiResult } from './api';
+
+/**
+ * The verification review surface, as the platform actually exposes it.
+ *
+ * <p>
+ * Every field and every enum value here was read from the Trust module's own
+ * contracts. The strings matter: the platform parses a decision it does not
+ * recognise as "needs more information", which is the only reversible outcome —
+ * so a typo in this file would quietly turn approvals into requests for more
+ * documents rather than failing loudly.
+ * </p>
+ */
+
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface VerificationQueueItem {
+  verificationId: string;
+  userId: string;
+  type: string;
+  status: string;
+  submittedAt: string;
+  reviewDueAt: string | null;
+  isOverdue: boolean;
+  assignedReviewerId: string | null;
+  documentCount: number;
+  targetCountry: string | null;
+  /** The submitter's trust tier, so a reviewer can weigh the claim. */
+  submitterTier: string | null;
+  submitterViolationCount: number;
+}
+
+/**
+ * `VerificationType` — all ten, and what each one is a claim about.
+ *
+ * The first cut of this list held four, read from a truncated view of the enum,
+ * so a reviewer could not filter to proof of address or to the diaspora
+ * eligibility check at all — the two that most need a person.
+ */
+export const VERIFICATION_TYPES = [
+  { value: 'Diaspora', label: 'Diaspora eligibility', blurb: 'Nationality differs from country of residence — the core check.' },
+  { value: 'Identity', label: 'Identity', blurb: 'Government ID plus a biometric selfie match.' },
+  { value: 'Residence', label: 'Proof of address', blurb: 'An address, distinct from country-level residency.' },
+  { value: 'Country', label: 'Country residency', blurb: 'Residency in a specific country community.' },
+  { value: 'Professional', label: 'Professional', blurb: 'A professional credential or employment.' },
+  { value: 'Business', label: 'Business', blurb: 'Business registration.' },
+  { value: 'Organization', label: 'Organisation', blurb: "A community organisation's legitimacy." },
+  { value: 'Embassy', label: 'Embassy', blurb: 'An embassy or consulate endorsement.' },
+  { value: 'Phone', label: 'Phone', blurb: 'Phone possession. Owned by Identity, mirrored here.' },
+  { value: 'Email', label: 'Email', blurb: 'Email possession. Owned by Identity, mirrored here.' },
+] as const;
+
+/**
+ * `VerificationStatus`. The first four are what a queue item waits as; the rest
+ * are outcomes, kept so a reviewer can look back at what was decided.
+ */
+export const VERIFICATION_STATUSES = [
+  'Submitted',
+  'Pending',
+  'UnderReview',
+  'NeedMoreInfo',
+  'UnderInvestigation',
+  'Approved',
+  'PartiallyApproved',
+  'Rejected',
+  'Expired',
+  'Revoked',
+  'Appealed',
+  'ReverificationRequired',
+] as const;
+
+/** The statuses that mean somebody still has to do something. */
+export const OPEN_STATUSES = [
+  'Submitted',
+  'Pending',
+  'UnderReview',
+  'NeedMoreInfo',
+  'UnderInvestigation',
+  'Appealed',
+  'ReverificationRequired',
+] as const;
+
+/** `ReviewDecision`. Anything the platform cannot parse becomes NeedMoreInfo. */
+export const REVIEW_DECISIONS = [
+  'Approve',
+  'PartiallyApprove',
+  'Reject',
+  'NeedMoreInfo',
+  'Escalate',
+  'Revoke',
+] as const;
+
+/** `VerificationRejectionReason`. Required wording when a decision is Reject. */
+export const REJECTION_REASONS = [
+  'INVALID_DOCUMENT',
+  'EXPIRED_DOCUMENT',
+  'MISMATCHED_NATIONALITY',
+  'ADDITIONAL_DOCS_NEEDED',
+  'ILLEGIBLE_DOCUMENT',
+  'FACE_MATCH_FAILED',
+  'RESIDENCE_NOT_ESTABLISHED',
+  'NOT_DIASPORA_ELIGIBLE',
+  'SUSPECTED_FRAUD',
+  'DUPLICATE_SUBMISSION',
+] as const;
+
+/** Rejection codes are shouted constants on the wire; people read words. */
+export function rejectionLabel(code: string): string {
+  return code
+    .toLowerCase()
+    .split('_')
+    .join(' ')
+    .replace(/^./, (first) => first.toUpperCase());
+}
+
+export interface QueueFilters {
+  type?: string;
+  status?: string;
+  assignedTo?: string;
+  overdueOnly?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function verificationQueue(
+  filters: QueueFilters = {}
+): Promise<ApiResult<PagedResult<VerificationQueueItem>>> {
+  const query = new URLSearchParams();
+  if (filters.type) query.set('type', filters.type);
+  if (filters.status) query.set('status', filters.status);
+  if (filters.assignedTo) query.set('assignedTo', filters.assignedTo);
+  if (filters.overdueOnly) query.set('overdueOnly', 'true');
+  query.set('page', String(filters.page ?? 1));
+  query.set('pageSize', String(filters.pageSize ?? 25));
+
+  return api<PagedResult<VerificationQueueItem>>(`/trust/verifications/queue?${query}`);
+}
+
+export interface VerificationDocument {
+  documentId: string;
+  type?: string;
+  mediaId?: string;
+  uploadedAt?: string;
+}
+
+export interface VerificationDetail {
+  verification: {
+    verificationId: string;
+    userId: string;
+    type: string;
+    status: string;
+    submittedAt: string;
+    reviewedAt: string | null;
+    rejectionReasonCode: string | null;
+    rejectionReasonDetails: string | null;
+    nationality: string | null;
+    residenceCountry: string | null;
+    targetCountry: string | null;
+    arrivalDate: string | null;
+    expertiseAreas: string[];
+    documentCount: number;
+  };
+  documents: VerificationDocument[];
+}
+
+export async function verification(id: string): Promise<ApiResult<VerificationDetail>> {
+  return api<VerificationDetail>(`/trust/verifications/${id}`);
+}
+
+/** Takes an item for review, or puts it back. */
+export async function assignVerification(
+  id: string,
+  release = false
+): Promise<ApiResult<unknown>> {
+  return api(`/trust/verifications/${id}/assign${release ? '?release=true' : ''}`, {
+    method: 'POST',
+  });
+}
+
+export interface ReviewInput {
+  decision: string;
+  rejectionReason?: string;
+  details?: string;
+  notes?: string;
+}
+
+export async function reviewVerification(
+  id: string,
+  input: ReviewInput
+): Promise<ApiResult<unknown>> {
+  return api(`/trust/verifications/${id}/review`, {
+    method: 'POST',
+    body: {
+      decision: input.decision,
+      rejectionReason: input.rejectionReason || null,
+      details: input.details || null,
+      notes: input.notes || null,
+    },
+  });
+}

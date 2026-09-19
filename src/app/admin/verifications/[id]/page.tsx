@@ -1,0 +1,295 @@
+import { revalidatePath } from 'next/cache';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+
+import { Card, Chip, Failure, PageHeader, When } from '@/components/admin/Shell';
+import { requirePermission } from '@/lib/admin/guard';
+import {
+  REJECTION_REASONS,
+  rejectionLabel,
+  reviewVerification,
+  verification,
+} from '@/lib/admin/trust';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata = { title: 'Review a verification' };
+
+/**
+ * One submission, and the decision on it.
+ *
+ * <p>
+ * <b>Approve and Reject sit apart on purpose.</b> They are the two irreversible
+ * outcomes in this console — an approval changes what a member may do on the
+ * platform, a rejection is recorded against them — so neither is a variant of a
+ * single "submit" button, and a rejection cannot be sent without a reason.
+ * </p>
+ *
+ * <p>
+ * The platform parses a decision it does not recognise as "needs more
+ * information" rather than guessing, so a malformed request here cannot approve
+ * or reject anybody.
+ * </p>
+ */
+export default async function ReviewVerificationPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string; done?: string }>;
+}) {
+  const { id } = await params;
+  const { error, done } = await searchParams;
+  const { permitted } = await requirePermission('reviewVerification', `/admin/verifications/${id}`);
+
+  if (!permitted) {
+    return (
+      <>
+        <PageHeader title="Review a verification" />
+        <Failure status={403} message="Your account does not hold trust:verification:review." />
+      </>
+    );
+  }
+
+  const result = await verification(id);
+
+  async function decide(formData: FormData): Promise<void> {
+    'use server';
+
+    const decision = String(formData.get('decision') ?? '');
+    const rejectionReason = String(formData.get('rejectionReason') ?? '');
+    const details = String(formData.get('details') ?? '').trim();
+    const notes = String(formData.get('notes') ?? '').trim();
+
+    const back = (message: string): never =>
+      redirect(`/admin/verifications/${id}?error=${encodeURIComponent(message)}`);
+
+    if (!decision) back('Choose a decision.');
+
+    // The platform accepts a rejection with no reason; a member told only "no"
+    // cannot act on it, so the console will not send one.
+    if (decision === 'Reject' && !rejectionReason) {
+      back('A rejection needs a reason — it is what the member is told.');
+    }
+
+    const outcome = await reviewVerification(id, {
+      decision,
+      rejectionReason: rejectionReason || undefined,
+      details: details || undefined,
+      notes: notes || undefined,
+    });
+
+    if (!outcome.ok) {
+      back(outcome.message);
+      return;
+    }
+
+    revalidatePath('/admin/verifications');
+    redirect('/admin/verifications?done=1');
+  }
+
+  if (!result.ok) {
+    return (
+      <>
+        <PageHeader title="Review a verification" />
+        <Failure message={result.message} status={result.status} />
+      </>
+    );
+  }
+
+  const { verification: record, documents } = result.data;
+
+  return (
+    <>
+      <PageHeader title={`${record.type} verification`} lead={`Submission ${record.verificationId}`}>
+        <Link
+          href="/admin/verifications"
+          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
+        >
+          Back to the queue
+        </Link>
+      </PageHeader>
+
+      {error ? (
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-coral-300 bg-coral-50 px-4 py-3 text-sm font-medium text-coral-700"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {done ? (
+        <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
+          Decision recorded.
+        </p>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
+        <div className="space-y-6">
+          <Card>
+            <div className="border-b border-stone-100 px-5 py-3">
+              <h2 className="text-sm font-bold text-stone-900">What was submitted</h2>
+            </div>
+            <dl className="divide-y divide-stone-100">
+              {[
+                ['Status', <Chip key="s">{record.status}</Chip>],
+                ['Member', <code key="m" className="text-xs">{record.userId}</code>],
+                ['Submitted', <When key="d" iso={record.submittedAt} />],
+                ['Nationality', record.nationality ?? '—'],
+                ['Country of residence', record.residenceCountry ?? '—'],
+                ['Country claimed', record.targetCountry ?? '—'],
+                ['Arrival', record.arrivalDate ?? '—'],
+                [
+                  'Expertise',
+                  record.expertiseAreas.length > 0 ? record.expertiseAreas.join(', ') : '—',
+                ],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="flex gap-4 px-5 py-2.5 text-sm">
+                  <dt className="w-44 shrink-0 font-semibold text-stone-500">{label}</dt>
+                  <dd className="text-stone-800">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+
+          <Card>
+            <div className="border-b border-stone-100 px-5 py-3">
+              <h2 className="text-sm font-bold text-stone-900">
+                Documents ({documents.length})
+              </h2>
+            </div>
+            {documents.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-stone-500">
+                No document was attached to this submission.
+              </p>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {documents.map((document) => (
+                  <li
+                    key={document.documentId}
+                    className="flex items-center justify-between gap-4 px-5 py-3 text-sm"
+                  >
+                    <span className="font-semibold text-stone-800">
+                      {document.type ?? 'Document'}
+                    </span>
+                    <span className="text-stone-500">
+                      <When iso={document.uploadedAt} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <Card>
+          <div className="border-b border-stone-100 px-5 py-3">
+            <h2 className="text-sm font-bold text-stone-900">Your decision</h2>
+          </div>
+
+          <form action={decide} className="space-y-5 px-5 py-5">
+            <fieldset>
+              <legend className="text-xs font-black uppercase tracking-wider text-stone-500">
+                Outcome
+              </legend>
+              <div className="mt-2 space-y-2">
+                {[
+                  ['Approve', 'The claim holds. This changes what the member may do.'],
+                  ['PartiallyApprove', 'Some of the claim holds.'],
+                  ['NeedMoreInfo', 'Ask for more — the only outcome that can be undone.'],
+                  ['Reject', 'The claim does not hold. Recorded against the member.'],
+                  ['Escalate', 'Send it to somebody more senior.'],
+                  ['Revoke', 'Withdraw a verification that was granted.'],
+                ].map(([value, blurb]) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer gap-3 rounded-xl border border-stone-200 px-3.5 py-2.5 transition hover:border-stone-300 hover:bg-stone-50 has-checked:border-amber-400 has-checked:bg-amber-50"
+                  >
+                    <input
+                      type="radio"
+                      name="decision"
+                      value={value}
+                      required
+                      className="mt-0.5 h-4 w-4"
+                    />
+                    <span>
+                      <span className="block text-sm font-bold text-stone-900">{value}</span>
+                      <span className="block text-xs leading-relaxed text-stone-600">{blurb}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div>
+              <label
+                htmlFor="rejectionReason"
+                className="block text-xs font-black uppercase tracking-wider text-stone-500"
+              >
+                Reason — required to reject
+              </label>
+              <select
+                id="rejectionReason"
+                name="rejectionReason"
+                defaultValue=""
+                className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+              >
+                <option value="">Not a rejection</option>
+                {REJECTION_REASONS.map((code) => (
+                  <option key={code} value={code}>
+                    {rejectionLabel(code)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="details"
+                className="block text-xs font-black uppercase tracking-wider text-stone-500"
+              >
+                What the member is told
+              </label>
+              <textarea
+                id="details"
+                name="details"
+                rows={3}
+                className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+                placeholder="Plain words. This reaches the person who submitted it."
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="notes"
+                className="block text-xs font-black uppercase tracking-wider text-stone-500"
+              >
+                Note for the team
+              </label>
+              <textarea
+                id="notes"
+                name="notes"
+                rows={2}
+                className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+                placeholder="Stays internal."
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-stone-800"
+            >
+              Record this decision
+            </button>
+
+            <p className="text-xs leading-relaxed text-stone-500">
+              Recorded against your account, with the time and the outcome. Approvals and
+              rejections cannot be taken back from here.
+            </p>
+          </form>
+        </Card>
+      </div>
+    </>
+  );
+}

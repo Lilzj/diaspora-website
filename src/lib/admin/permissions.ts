@@ -1,0 +1,95 @@
+/**
+ * The permissions the platform gates staff work behind.
+ *
+ * <p>
+ * Read from the backend's own permission contributors rather than invented here:
+ * each constant is the string the API checks, so a console page that names the
+ * wrong one is a build-time typo rather than a silent 403 in production.
+ * </p>
+ *
+ * <p>
+ * <b>These drive what the console offers, never what it is allowed to do.</b>
+ * The API is the only authority: every route re-checks the caller's permission,
+ * and a console that showed a button it should not would produce a refusal, not
+ * an action. Hiding what somebody cannot do is a courtesy to them, not a control.
+ * </p>
+ */
+export const PERMISSIONS = {
+  // ── Members ───────────────────────────────────────────────────────────
+  readAnyUser: 'identity:users:read',
+  suspendUser: 'identity:users:suspend',
+  reinstateUser: 'identity:users:reinstate',
+  disableUser: 'identity:users:disable',
+  revokeAnySession: 'identity:sessions:revoke-any',
+  readAnySecurityEvents: 'identity:security-events:read-any',
+  assignRoles: 'identity:roles:assign',
+
+  // ── Trust: verification, appeals, the moderation queue ────────────────
+  reviewVerification: 'trust:verification:review',
+  reviewAppeal: 'trust:appeal:review',
+  trustModerate: 'trust:moderate',
+  manageQueue: 'trust:queue:manage',
+  manageBadges: 'trust:badge:manage',
+
+  // ── Reports and content moderation, per module ────────────────────────
+  communityModerationRead: 'community:moderation:read',
+  communityModerate: 'community:moderate',
+  housingModerate: 'housing:moderate',
+  marketplaceModerate: 'marketplace:moderate',
+  guidesModerate: 'guides:moderate',
+  communityLifeModerate: 'community-life:moderate',
+  conversationsModerate: 'conversations:moderate',
+
+  // ── Money ─────────────────────────────────────────────────────────────
+  advertisingRead: 'financial:advertising:read',
+  advertisingManage: 'financial:advertising:manage',
+  financialReportingRead: 'financial:reporting:read',
+  walletReadAny: 'financial:wallet:read:any',
+
+  // ── Platform operations ───────────────────────────────────────────────
+  operationsRead: 'platform:operations:read',
+  operationsManage: 'platform:operations:manage',
+  outboxRead: 'platform:outbox:read',
+  outboxManage: 'platform:outbox:manage',
+} as const;
+
+export type PermissionKey = keyof typeof PERMISSIONS;
+
+/** Whether a session holds a permission. */
+export function holds(permissions: readonly string[], key: PermissionKey): boolean {
+  return permissions.includes(PERMISSIONS[key]);
+}
+
+/** Whether a session holds any of these permissions — what a nav section needs. */
+export function holdsAny(permissions: readonly string[], keys: readonly PermissionKey[]): boolean {
+  return keys.some((key) => holds(permissions, key));
+}
+
+/**
+ * A staff session is one that can do at least one thing here.
+ *
+ * <p>
+ * Deliberately not "has the Admin role": the platform grants work by permission,
+ * and a Moderator holds most of what this console is for. Asking the question in
+ * the platform's own terms means a role added later needs no change here.
+ * </p>
+ */
+export const STAFF_PERMISSIONS: readonly PermissionKey[] = [
+  'readAnyUser',
+  'reviewVerification',
+  'reviewAppeal',
+  'trustModerate',
+  'communityModerationRead',
+  'housingModerate',
+  'marketplaceModerate',
+  'guidesModerate',
+  'communityLifeModerate',
+  'advertisingRead',
+  'financialReportingRead',
+  'operationsRead',
+  'outboxRead',
+];
+
+export function isStaff(permissions: readonly string[]): boolean {
+  return holdsAny(permissions, STAFF_PERMISSIONS);
+}
