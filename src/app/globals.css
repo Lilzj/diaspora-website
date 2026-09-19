@@ -1,0 +1,409 @@
+@import 'tailwindcss';
+
+/*
+ * Tailwind's `dark:` variant defaults to `prefers-color-scheme: dark`. This site
+ * has one appearance, so the variant is rebound to a `.dark` ancestor class that
+ * is never applied — a `dark:` utility added out of habit is then inert rather
+ * than quietly reintroducing a second appearance nobody is testing.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Diaspora public website — design tokens.
+ *
+ * ── The palette ──────────────────────────────────────────────────────────────
+ *
+ * Brand hues come from the mobile application's design tokens:
+ *
+ *   Deep Amber   #F59300   primary
+ *   Forest Teal  #0D7C66   secondary
+ *   Warm Coral   #E8533A   accent
+ *
+ * The neutral ramp does not. The app uses cool blue-greys; this site uses a warm
+ * stone ramp, because the site is entirely light and a large expanse of cool
+ * grey reads as cheap where the same expanse of warm stone reads as considered.
+ * Amber is a warm hue and sits inside it naturally; teal supplies the cool
+ * counterpoint where one is needed.
+ *
+ * ── Depth without darkness ───────────────────────────────────────────────────
+ *
+ * There is no dark band anywhere on this site. Sections separate by *tint* —
+ * white, warm stone, an amber wash, a teal wash — plus hairlines, soft shadows
+ * and slow aurora gradients. Every one of those tints is within a few percent of
+ * white, so contrast ratios barely move between them and text can be checked
+ * once rather than per band.
+ */
+
+@theme {
+  /* ── Brand ───────────────────────────────────────────────────────────── */
+  --color-amber-50: #fff8eb;
+  --color-amber-100: #feefc3;
+  --color-amber-200: #fdd98a;
+  --color-amber-300: #fcc052;
+  --color-amber-400: #fba726;
+  --color-amber-500: #f59300;
+  --color-amber-600: #d97d00;
+  --color-amber-700: #b56500;
+  --color-amber-800: #924f00;
+  --color-amber-900: #6b3800;
+
+  --color-teal-50: #eefaf6;
+  --color-teal-100: #d1f5ed;
+  --color-teal-200: #a3ebdb;
+  --color-teal-300: #75e1c9;
+  --color-teal-400: #3dd4b3;
+  --color-teal-500: #0d7c66;
+  --color-teal-600: #0b6655;
+  --color-teal-700: #094f44;
+  --color-teal-800: #073933;
+  --color-teal-900: #042622;
+
+  --color-coral-50: #fef5f3;
+  --color-coral-100: #fdeae7;
+  --color-coral-300: #f6b0a8;
+  --color-coral-500: #e8533a;
+  --color-coral-700: #ad2f1a;
+
+  /* ── Warm neutral ramp ───────────────────────────────────────────────── */
+  --color-stone-50: #faf9f7;
+  --color-stone-100: #f5f3ef;
+  --color-stone-200: #eae7e1;
+  --color-stone-300: #d6d1c7;
+  --color-stone-400: #a8a196;
+  --color-stone-500: #6e6759;
+  --color-stone-600: #5c5648;
+  --color-stone-700: #423d33;
+  --color-stone-800: #2a2620;
+  --color-stone-900: #1a1713;
+
+  /* ── Type ────────────────────────────────────────────────────────────── */
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-display-face), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: 3.5rem;
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.035em;
+  --text-display-lg: 5rem;
+  --text-display-lg--line-height: 0.98;
+  --text-display-lg--letter-spacing: -0.042em;
+  --text-display-xl: 6.5rem;
+  --text-display-xl--line-height: 0.94;
+  --text-display-xl--letter-spacing: -0.046em;
+
+  /* ── Motion ──────────────────────────────────────────────────────────── */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/*
+ * Semantic tokens. Light only — there is deliberately no
+ * `prefers-color-scheme: dark` branch, and `color-scheme: light` stops the
+ * browser auto-darkening scrollbars and form controls for a visitor whose OS is
+ * set to dark.
+ */
+:root {
+  color-scheme: light;
+
+  --surface-page: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #faf9f7;
+  --surface-muted: #f5f3ef;
+  --border-subtle: #eae7e1;
+  --border-strong: #d6d1c7;
+  --text-primary: #1a1713;
+  --text-secondary: #423d33;
+  --text-muted: #5c5648;
+  --text-faint: #6e6759;
+  --ring-focus: #b56500;
+
+  /* Elevation. Warm-tinted rather than neutral black, so shadows sit inside
+     the palette instead of greying it out. */
+  --shadow-card: 0 1px 2px rgba(26, 23, 19, 0.04), 0 8px 24px -12px rgba(26, 23, 19, 0.1);
+  --shadow-lift: 0 2px 4px rgba(26, 23, 19, 0.04), 0 24px 48px -20px rgba(26, 23, 19, 0.18);
+  --shadow-device: 0 32px 80px -24px rgba(26, 23, 19, 0.28), 0 8px 24px -12px rgba(26, 23, 19, 0.12);
+}
+
+@theme inline {
+  --color-page: var(--surface-page);
+  --color-raised: var(--surface-raised);
+  --color-sunken: var(--surface-sunken);
+  --color-muted: var(--surface-muted);
+  --color-hairline: var(--border-subtle);
+  --color-hairline-strong: var(--border-strong);
+  --color-fg: var(--text-primary);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-fg-faint: var(--text-faint);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--surface-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring-focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  /* Display type is set in the display face, optically sized and tightly
+     tracked. Body copy stays in Inter. */
+  :where(h1, h2, h3) {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-wrap: balance;
+    letter-spacing: -0.028em;
+  }
+
+  :where(h4, h5, h6) {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  :where(p, li) {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--color-amber-200);
+    color: var(--color-stone-900);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  /*
+   * Everything that moves, stops. The reveal utility below also short-circuits
+   * to its final state in CSS rather than relying on an observer having fired —
+   * content stranded invisible by a disabled animation is the failure mode that
+   * makes reduced-motion support worse than none.
+   */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@utility skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  transition: transform 150ms var(--ease-out-soft);
+
+  &:focus-visible {
+    transform: translateY(0);
+  }
+}
+
+/*
+ * Grain.
+ *
+ * A fixed, pointer-transparent film of SVG turbulence over the whole page at
+ * 3.5% opacity. It does two things: it stops the wide soft gradients below from
+ * banding on 8-bit displays, and it gives large flat areas of white a texture
+ * that reads as printed rather than blank. Inline data URI, so it costs one
+ * decode and no request — and it satisfies the site's `img-src 'self' data:`
+ * content security policy.
+ */
+@utility grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/*
+ * Aurora.
+ *
+ * Two or three very large, very soft radial washes in the brand hues, drifting
+ * on a minute-long loop. On a white ground this is what stops a page reading as
+ * a blank document — it gives the eye a sense of depth and light without a
+ * single dark pixel. Always decorative, always behind content, always
+ * `pointer-events: none`.
+ */
+@keyframes aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(4%, -3%, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-3%, 4%, 0) scale(0.96);
+  }
+}
+
+@utility aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  will-change: transform;
+  animation: aurora-drift 34s var(--ease-out-soft) infinite;
+}
+
+/* Marquee, used for the capability ticker. */
+@keyframes marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@utility marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 48s linear infinite;
+  will-change: transform;
+}
+
+@layer components {
+  /*
+   * Reveal-on-scroll.
+   *
+   * A 14px rise with a hair of blur, once, on entry. The blur is what separates
+   * this from the default fade-up every template ships — it reads as focus
+   * pulling in rather than opacity ramping.
+   */
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+    transition:
+      opacity 700ms var(--ease-out-soft),
+      transform 700ms var(--ease-out-soft),
+      filter 700ms var(--ease-out-soft);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+
+  .reveal[data-revealed='true'] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  /*
+   * Spotlight card.
+   *
+   * A soft amber glow that follows the cursor across the card, driven by two
+   * custom properties a client component writes on pointermove. Purely
+   * decorative: it never carries state and it never appears on a touch device,
+   * where there is no cursor to follow.
+   */
+  .spotlight {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 400ms var(--ease-out-soft);
+    background: radial-gradient(
+      340px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(245, 147, 0, 0.1),
+      transparent 62%
+    );
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .spotlight:hover::before {
+      opacity: 1;
+    }
+  }
+
+  /*
+   * Gradient hairline.
+   *
+   * A 1px border that fades from amber to teal to nothing. Used on the cards
+   * that need to feel like the most important thing in their section, without
+   * resorting to a heavier fill.
+   */
+  .gradient-edge {
+    position: relative;
+  }
+
+  .gradient-edge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(245, 147, 0, 0.5), rgba(13, 124, 102, 0.35) 45%, transparent 75%);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Text that carries the brand gradient. Used on exactly one line per page. */
+@utility text-gradient {
+  background-image: linear-gradient(102deg, #f59300 0%, #e8533a 48%, #0d7c66 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  /* A visible fallback if background-clip:text is unsupported. */
+  @supports not (background-clip: text) {
+    color: var(--color-amber-800);
+  }
+}
+
+/* Horizontal rail with snap, for the one place a row still scrolls sideways. */
+@utility rail {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  & > * {
+    scroll-snap-align: center;
+    flex: none;
+  }
+}
