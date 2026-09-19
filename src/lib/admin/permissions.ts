@@ -62,6 +62,17 @@ export const PERMISSIONS = {
   providersAdminister: 'providers:administer',
   providersCatalogAdminister: 'providers:catalog:administer',
 
+  // ── What the platform decides to show people ──────────────────────────
+  strategiesRead: 'recommendations.strategies:read',
+  strategiesManage: 'recommendations.strategies:manage',
+  policiesRead: 'recommendations.policies:read',
+  policiesManage: 'recommendations.policies:manage',
+  recommendationAnalyticsRead: 'recommendations.analytics:read',
+
+  // ── The shelves everything is filed into ──────────────────────────────
+  marketplaceCategoriesManage: 'marketplace:categories:manage',
+  guideCategoriesManage: 'guides:categories:manage',
+
   // ── Money ─────────────────────────────────────────────────────────────
   advertisingRead: 'financial:advertising:read',
   advertisingManage: 'financial:advertising:manage',

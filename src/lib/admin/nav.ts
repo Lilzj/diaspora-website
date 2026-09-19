@@ -149,6 +149,18 @@ export const NAV: readonly NavSection[] = [
     title: 'Platform',
     items: [
       {
+        href: '/admin/catalogues',
+        label: 'Catalogues',
+        blurb: 'The shelves everything is filed into. A change reaches every listing on the shelf.',
+        needs: ['marketplaceCategoriesManage', 'guideCategoriesManage'],
+      },
+      {
+        href: '/admin/ranking',
+        label: 'Ranking',
+        blurb: 'What the platform decides to show people, and the rules that stop it.',
+        needs: ['strategiesRead', 'policiesRead'],
+      },
+      {
         href: '/admin/operations',
         label: 'Operations',
         blurb: 'Health, workers, feature flags and the message outbox.',
