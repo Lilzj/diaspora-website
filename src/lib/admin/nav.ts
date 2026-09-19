@@ -56,6 +56,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['insightModerate'],
       },
       {
+        href: '/admin/triage',
+        label: 'Triage',
+        blurb: 'One queue across everything, priority first. What to look at next.',
+        needs: ['trustModerate'],
+      },
+      {
         href: '/admin/reports',
         label: 'Community',
         blurb: 'Reported posts and comments, grouped by what they are about.',

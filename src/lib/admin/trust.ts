@@ -276,3 +276,93 @@ export async function reviewAppeal(
     body: { decision, explanation },
   });
 }
+
+// ── The cross-cutting triage queue ──────────────────────────────────────────
+
+/**
+ * Trust's own moderation queue, across every kind of content on the platform.
+ *
+ * <p>
+ * <b>Not the same queue as any of the per-vertical ones.</b> Housing, marketplace,
+ * guides, jobs and community each have their own list of reports about their own
+ * things. This is the platform-wide triage view: one item per piece of content
+ * whatever it is, carrying a priority, a due time, an automated pre-screen and
+ * the author's violation history — the things you need to decide what to look at
+ * next rather than what to do about one report.
+ * </p>
+ *
+ * <p>
+ * It is gated on <code>trust:moderate</code>, which the console already held. The
+ * narrower <code>trust:queue:manage</code> the platform also declares gates
+ * nothing at all; the capability it names is reached through this.
+ * </p>
+ */
+export interface AiReview {
+  status: string;
+  /** snake_case labels — "spam", "hate_speech". */
+  categories?: string[];
+  score?: number | null;
+}
+
+export interface TriageItem {
+  itemId: string;
+  /** Guide, CommunityUpdate, Comment, Listing, Profile, Organization. */
+  contentType: string;
+  contentId: string;
+  title: string | null;
+  authorId: string;
+  /** The author's reputation level, so a moderator can weigh the item. */
+  authorLevel: string | null;
+  authorViolationCount: number;
+  aiReview: AiReview | null;
+  reportCount: number;
+  status: string;
+  /** Low, Normal, High, Urgent. */
+  priority: string;
+  assignedModeratorId: string | null;
+  dueAt: string | null;
+  isOverdue: boolean;
+  createdAt: string;
+}
+
+export const TRIAGE_PRIORITIES = ['Urgent', 'High', 'Normal', 'Low'] as const;
+
+/** `ModerationActionType`. Escalate is the one that does not decide anything. */
+export const TRIAGE_ACTIONS = [
+  { value: 'Approve', blurb: 'Leave it up. The reports are answered.' },
+  { value: 'Reject', blurb: 'The reports are upheld. It comes down.' },
+  { value: 'Hide', blurb: 'Out of view without deleting it.' },
+  { value: 'Suspend', blurb: 'Down, and barred from coming back.' },
+  { value: 'Restore', blurb: 'Put it back.' },
+  { value: 'Archive', blurb: 'Close the case and file it.' },
+  { value: 'Escalate', blurb: 'Not yours to decide. Send it up.' },
+] as const;
+
+export async function triageQueue(
+  filters: { overdueOnly?: boolean; minimumPriority?: string } = {}
+): Promise<ApiResult<PagedResult<TriageItem>>> {
+  const query = new URLSearchParams({ pageSize: '50' });
+  if (filters.overdueOnly) query.set('overdueOnly', 'true');
+  if (filters.minimumPriority) query.set('minimumPriority', filters.minimumPriority);
+
+  return api<PagedResult<TriageItem>>(`/trust/moderation/queue?${query}`);
+}
+
+/** Takes a queue item, or releases it. */
+export async function assignTriageItem(
+  itemId: string,
+  release = false
+): Promise<ApiResult<unknown>> {
+  return api(`/trust/moderation/queue/${itemId}/assign?release=${release}`, { method: 'POST' });
+}
+
+export async function decideTriageItem(
+  itemId: string,
+  action: string,
+  reason?: string
+): Promise<ApiResult<unknown>> {
+  return api(`/trust/moderation/queue/${itemId}/decision`, {
+    method: 'POST',
+    body: { action, reason: reason || null },
+  });
+}
