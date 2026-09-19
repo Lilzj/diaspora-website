@@ -5,8 +5,11 @@ import { Card, Chip, Empty, Failure, PageHeader, TableWrap, Td, Th } from '@/com
 import { requirePermission } from '@/lib/admin/guard';
 import { holds } from '@/lib/admin/permissions';
 import {
+  accommodationTypes,
+  communityLifeCatalogue,
   deactivateGuideCategory,
   guideCategories,
+  housingAmenities,
   marketplaceCategories,
   updateGuideCategory,
   updateMarketplaceCategory,
@@ -58,9 +61,17 @@ export default async function CataloguesPage({
     );
   }
 
-  const [commerce, guides] = await Promise.all([
+  // The housing and community-life shelves are read by anybody, so they are shown to
+  // whoever reached this page rather than behind a third and fourth gate. Changing them
+  // needs housing:catalogue:manage and community-life:catalogue:manage, which the console
+  // does not offer: a shelf is closer to a schema change than to a setting, and adding one
+  // from a list of text boxes is not how that decision should be made.
+  const [commerce, guides, homes, amenities, life] = await Promise.all([
     permitted ? marketplaceCategories() : null,
     canEditGuides ? guideCategories() : null,
+    accommodationTypes(),
+    housingAmenities(),
+    communityLifeCatalogue(),
   ]);
 
   async function retire(formData: FormData): Promise<void> {
@@ -295,6 +306,129 @@ export default async function CataloguesPage({
           )}
         </section>
       ) : null}
+
+      <section className="mt-7">
+        <h2 className="mb-2.5 text-sm font-black uppercase tracking-wider text-stone-500">
+          Homes
+        </h2>
+
+        {!homes.ok ? (
+          <Failure message={homes.message} status={homes.status} />
+        ) : homes.data.length === 0 ? (
+          <Empty title="No accommodation types" detail="No home can be listed as anything." />
+        ) : (
+          <Card>
+            <TableWrap>
+              <thead>
+                <tr>
+                  <Th>Type</Th>
+                  <Th>Shape</Th>
+                  <Th>Order</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {homes.data.map((type) => (
+                  <tr key={type.id}>
+                    <Td>
+                      <span className="font-bold text-stone-900">{type.name}</span>
+                      <p className="mt-0.5 font-mono text-[11px] text-stone-500">{type.key}</p>
+                      {type.description ? (
+                        <p className="mt-0.5 text-xs text-stone-600">{type.description}</p>
+                      ) : null}
+                    </Td>
+                    <Td>
+                      <div className="flex flex-wrap gap-1.5">
+                        {type.isShared ? <Chip tone="info">A room, not a place</Chip> : null}
+                        {type.isTemporary ? <Chip tone="info">While looking</Chip> : null}
+                        {!type.isShared && !type.isTemporary ? (
+                          <span className="text-xs text-stone-400">a whole home, to live in</span>
+                        ) : null}
+                      </div>
+                    </Td>
+                    <Td className="tabular-nums">{type.order}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+          </Card>
+        )}
+
+        {amenities.ok && amenities.data.length > 0 ? (
+          <Card>
+            <div className="px-5 py-4">
+              <p className="text-[11px] font-black uppercase tracking-wider text-stone-500">
+                Amenities
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {amenities.data.map((amenity) => (
+                  <Chip
+                    key={amenity.key}
+                    tone={amenity.isAccessibilityFeature ? 'good' : 'neutral'}
+                  >
+                    {amenity.name}
+                  </Chip>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-stone-500">
+                {amenities.data.filter((entry) => entry.isAccessibilityFeature).length} of{' '}
+                {amenities.data.length} are accessibility features rather than conveniences — a
+                distinction a member filtering on a wheelchair needs the platform to keep.
+              </p>
+            </div>
+          </Card>
+        ) : null}
+      </section>
+
+      <section className="mt-7">
+        <h2 className="mb-2.5 text-sm font-black uppercase tracking-wider text-stone-500">
+          Events and organizations
+        </h2>
+
+        {!life.ok ? (
+          <Failure message={life.message} status={life.status} />
+        ) : (
+          <Card>
+            <TableWrap>
+              <thead>
+                <tr>
+                  <Th>Event category</Th>
+                  <Th>Group</Th>
+                  <Th>Asks for an RSVP</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {life.data.eventCategories.map((category) => (
+                  <tr key={category.key}>
+                    <Td>
+                      <span className="font-bold text-stone-900">{category.name}</span>
+                      <p className="mt-0.5 font-mono text-[11px] text-stone-500">{category.key}</p>
+                    </Td>
+                    <Td className="text-xs">{category.groupName ?? '—'}</Td>
+                    <Td>
+                      <Chip tone={category.defaultsToRsvp ? 'info' : 'neutral'}>
+                        {category.defaultsToRsvp ? 'by default' : 'no'}
+                      </Chip>
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+
+            <div className="border-t border-stone-100 px-5 py-4">
+              <p className="text-[11px] font-black uppercase tracking-wider text-stone-500">
+                Organization types
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {life.data.organizationTypes.map((type) => (
+                  <Chip key={type.key} tone="neutral">
+                    {type.name}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          </Card>
+        )}
+      </section>
     </>
   );
 }

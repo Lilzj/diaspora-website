@@ -113,3 +113,64 @@ export async function updateGuideCategory(
 export async function deactivateGuideCategory(key: string): Promise<ApiResult<unknown>> {
   return api(`/guides/categories/${encodeURIComponent(key)}`, { method: 'DELETE' });
 }
+
+// ── Housing ─────────────────────────────────────────────────────────────────
+
+export interface AccommodationType {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  iconKey: string | null;
+  /** A room in somebody's home rather than a whole place. */
+  isShared: boolean;
+  /** Somewhere to stay while looking, rather than somewhere to live. */
+  isTemporary: boolean;
+  order: number;
+}
+
+export interface HousingAmenity {
+  key: string;
+  name: string;
+  group: string | null;
+  iconKey: string | null;
+  /** An accessibility feature rather than a convenience. The distinction matters. */
+  isAccessibilityFeature: boolean;
+}
+
+export async function accommodationTypes(): Promise<ApiResult<AccommodationType[]>> {
+  return api<AccommodationType[]>('/housing/accommodation-types?includeInactive=true');
+}
+
+export async function housingAmenities(): Promise<ApiResult<HousingAmenity[]>> {
+  return api<HousingAmenity[]>('/housing/amenities?includeInactive=true');
+}
+
+// ── Events and organizations ────────────────────────────────────────────────
+
+export interface EventCategory {
+  key: string;
+  name: string;
+  description: string | null;
+  iconName: string | null;
+  groupName: string | null;
+  facets: string[];
+  order: number;
+  /** Whether an event in this category asks people to say they are coming. */
+  defaultsToRsvp: boolean;
+}
+
+export interface OrganizationType {
+  key: string;
+  name: string;
+}
+
+export interface CommunityLifeCatalogue {
+  organizationTypes: OrganizationType[];
+  eventCategories: EventCategory[];
+  facets: string[];
+}
+
+export async function communityLifeCatalogue(): Promise<ApiResult<CommunityLifeCatalogue>> {
+  return api<CommunityLifeCatalogue>('/community-life/catalogue?includeRetired=true');
+}
