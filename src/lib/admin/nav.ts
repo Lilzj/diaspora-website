@@ -92,6 +92,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['verifyNotices'],
       },
       {
+        href: '/admin/countries',
+        label: 'Country pages',
+        blurb: 'Where a member lands when they pick where they are going.',
+        needs: ['manageKnowledgeDirectory'],
+      },
+      {
         href: '/admin/authorities',
         label: 'Issuing authorities',
         blurb: 'The bodies notices are attributed to. Nothing publishes in an unconfirmed name.',
@@ -148,6 +154,12 @@ export const NAV: readonly NavSection[] = [
   {
     title: 'Platform',
     items: [
+      {
+        href: '/admin/featured',
+        label: 'Featured',
+        blurb: 'Everything the platform is putting in front of people, in its own name.',
+        needs: ['featureGuides', 'providersAdminister'],
+      },
       {
         href: '/admin/catalogues',
         label: 'Catalogues',
