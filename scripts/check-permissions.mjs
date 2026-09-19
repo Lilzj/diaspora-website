@@ -45,8 +45,13 @@ function platformPermissions(directory, found = new Set()) {
     if (!entry.endsWith('.cs')) continue;
 
     const source = readFileSync(path, 'utf8');
+
+    // A dot is legal inside a segment — `notifications.templates:read` is a real
+    // permission, and a pattern that admitted only colons silently reported every
+    // one of that module's gates as nonexistent, which is the exact failure this
+    // script exists to prevent.
     for (const [, value] of source.matchAll(
-      /public\s+const\s+string\s+\w+\s*=\s*"([a-z][a-z0-9-]*(?::[a-z0-9-]+)+)"/g
+      /public\s+const\s+string\s+\w+\s*=\s*"([a-z][a-z0-9.-]*(?::[a-z0-9.-]+)+)"/g
     )) {
       found.add(value);
     }

@@ -92,10 +92,22 @@ export const NAV: readonly NavSection[] = [
         needs: ['verifyNotices'],
       },
       {
+        href: '/admin/authorities',
+        label: 'Issuing authorities',
+        blurb: 'The bodies notices are attributed to. Nothing publishes in an unconfirmed name.',
+        needs: ['manageAuthorities'],
+      },
+      {
         href: '/admin/media',
         label: 'Quarantine',
         blurb: 'Files a scanner refused. Each one is an upload that never appeared.',
         needs: ['mediaAdminister'],
+      },
+      {
+        href: '/admin/providers',
+        label: 'Providers',
+        blurb: 'Businesses members are sent to. Suspend, reinstate, and fill the carousel.',
+        needs: ['providersAdminister'],
       },
       {
         href: '/admin/neighbourhoods',
@@ -109,10 +121,27 @@ export const NAV: readonly NavSection[] = [
     title: 'Money',
     items: [
       {
+        href: '/admin/refunds',
+        label: 'Refunds',
+        blurb: 'Members asking for their money back. Approving pays it back immediately.',
+        needs: ['paymentsManageAny'],
+      },
+      {
         href: '/admin/advertising',
         label: 'Advertising',
         blurb: 'Campaigns waiting to be approved or rejected.',
         needs: ['advertisingRead'],
+      },
+    ],
+  },
+  {
+    title: 'Messages',
+    items: [
+      {
+        href: '/admin/notifications',
+        label: 'Notifications',
+        blurb: 'Whether messages are arriving, and what they say when they do.',
+        needs: ['templatesRead', 'notificationAnalyticsRead'],
       },
     ],
   },

@@ -40,16 +40,34 @@ export const PERMISSIONS = {
   insightModerate: 'housing:insight:moderate',
   neighbourhoodManage: 'housing:neighborhood:manage',
   verifyNotices: 'guides:intelligence:notices:verify',
+  manageNotices: 'guides:intelligence:notices:manage',
+  publishNotices: 'guides:intelligence:notices:publish',
+  manageAuthorities: 'guides:intelligence:authorities:manage',
+  manageIntelligenceCatalogue: 'guides:intelligence:catalogue:manage',
   communityLifeModerate: 'community-life:moderate',
   conversationsModerate: 'conversations:moderate',
   mediaAdminister: 'media:administer',
   mediaManageProcessing: 'media:processing:manage',
+
+  // ── What the platform says, and how it lands ──────────────────────────
+  templatesRead: 'notifications.templates:read',
+  templatesManage: 'notifications.templates:manage',
+  templatesPublish: 'notifications.templates:publish',
+  deliveryRead: 'notifications.delivery:read',
+  deliveryRetry: 'notifications.delivery:retry',
+  notificationAnalyticsRead: 'notifications.analytics:read',
+  notificationCatalogManage: 'notifications.catalog:manage',
+
+  // ── Businesses members are sent to ────────────────────────────────────
+  providersAdminister: 'providers:administer',
+  providersCatalogAdminister: 'providers:catalog:administer',
 
   // ── Money ─────────────────────────────────────────────────────────────
   advertisingRead: 'financial:advertising:read',
   advertisingManage: 'financial:advertising:manage',
   financialReportingRead: 'financial:reporting:read',
   walletReadAny: 'financial:wallet:read:any',
+  paymentsManageAny: 'financial:payments:manage:any',
 
   // ── Platform operations ───────────────────────────────────────────────
   operationsRead: 'platform:operations:read',
