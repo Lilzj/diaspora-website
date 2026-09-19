@@ -50,6 +50,12 @@ export const NAV: readonly NavSection[] = [
     title: 'Content',
     items: [
       {
+        href: '/admin/insights',
+        label: 'Insights',
+        blurb: "What members wrote about their neighbourhood, waiting to be let through.",
+        needs: ['insightModerate'],
+      },
+      {
         href: '/admin/reports',
         label: 'Reports',
         blurb: 'What members have reported, across community posts, homes, listings and guides.',

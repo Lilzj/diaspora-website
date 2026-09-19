@@ -37,6 +37,8 @@ export const PERMISSIONS = {
   housingModerate: 'housing:moderate',
   marketplaceModerate: 'marketplace:moderate',
   guidesModerate: 'guides:moderate',
+  insightModerate: 'housing:insight:moderate',
+  verifyNotices: 'guides:intelligence:notices:verify',
   communityLifeModerate: 'community-life:moderate',
   conversationsModerate: 'conversations:moderate',
 

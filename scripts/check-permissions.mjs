@@ -1,0 +1,78 @@
+/**
+ * Checks every permission string the console gates on against the platform's own
+ * permission constants.
+ *
+ * A permission the platform does not have is the quietest possible bug here: the
+ * console hides a section, nobody sees an error, and the page simply never
+ * appears for anybody. It happened three times while this console was being
+ * written — `identity:users:read-any` for `identity:users:read`,
+ * `community:moderation:decide` for `community:moderate`, and
+ * `intelligence:notices:verify` for `guides:intelligence:notices:verify` — each
+ * found by eye, which is not a method.
+ *
+ * Run with the backend checked out beside this repository:
+ *
+ *     node scripts/check-permissions.mjs
+ *     node scripts/check-permissions.mjs ../some/other/path
+ *
+ * Skips itself with a note, rather than failing, when the backend is not there:
+ * the website builds on its own, and a check that cannot run is not a failure of
+ * the thing being checked.
+ */
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const backend = resolve(process.argv[2] ?? '../diaspora-backend/src');
+
+if (!existsSync(backend)) {
+  console.log(`· permission check skipped: no backend at ${backend}`);
+  process.exit(0);
+}
+
+/** Every `public const string X = "a:b:c";` in the platform's permission files. */
+function platformPermissions(directory, found = new Set()) {
+  for (const entry of readdirSync(directory)) {
+    const path = join(directory, entry);
+    const info = statSync(path);
+
+    if (info.isDirectory()) {
+      if (entry !== 'bin' && entry !== 'obj' && entry !== 'node_modules') {
+        platformPermissions(path, found);
+      }
+      continue;
+    }
+
+    if (!entry.endsWith('.cs')) continue;
+
+    const source = readFileSync(path, 'utf8');
+    for (const [, value] of source.matchAll(
+      /public\s+const\s+string\s+\w+\s*=\s*"([a-z][a-z0-9-]*(?::[a-z0-9-]+)+)"/g
+    )) {
+      found.add(value);
+    }
+  }
+
+  return found;
+}
+
+const known = platformPermissions(backend);
+
+const source = readFileSync(new URL('../src/lib/admin/permissions.ts', import.meta.url), 'utf8');
+const used = [...source.matchAll(/^\s*(\w+):\s*'([^']+)'/gm)].map(([, key, value]) => ({ key, value }));
+
+const unknown = used.filter((entry) => !known.has(entry.value));
+
+for (const entry of used) {
+  console.log(`${known.has(entry.value) ? 'ok  ' : 'FAIL'}  ${entry.key.padEnd(24)} ${entry.value}`);
+}
+
+console.log(
+  `\n${used.length - unknown.length} of ${used.length} permissions exist in the platform ` +
+    `(${known.size} declared there).`
+);
+
+if (unknown.length > 0) {
+  console.error('\nThese gate on strings the platform does not have, so they can only ever hide:');
+  for (const entry of unknown) console.error(`   ${entry.key}: ${entry.value}`);
+  process.exit(1);
+}
