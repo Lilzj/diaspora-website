@@ -52,6 +52,7 @@ seeing a door that will not open.
 | `/admin/housing` | `housing:moderate` | Reports about rental listings, scams first. |
 | `/admin/marketplace` | `marketplace:moderate` | Reports about things members are selling. |
 | `/admin/guides` | `guides:moderate` | Guides flagged or hidden, and the trail that explains why. |
+| `/admin/jobs` | `jobs:moderate` | Reports about job adverts. The ones about money come first. |
 | `/admin/events` | `community-life:moderate` | Reports about events and the organizations behind them. |
 | `/admin/notices` | `guides:intelligence:notices:verify` | Did that authority really issue this? |
 | `/admin/media` | `media:administer` | Files a scanner refused. |
@@ -121,6 +122,14 @@ relevant page therefore says out loud.
   needs that field, which is the worst moment to find out.
 - **Visa advice is either the authority's or our reading of the authority's.** Those are not the
   same claim, and the page labels which.
+- **A job advert demanding money flags on the first report.** `Scam` and `FeeRequested` do not wait
+  for a second reporter; every other reason does. Recruitment fraud takes from somebody who has
+  just arrived and has nobody to ask whether being charged for a visa is normal.
+- **Flagging a job advert does not hide it.** It stays up and a moderator looks at it, because
+  taking somebody's advert down on two anonymous reports would make that queue a weapon.
+- **One decision closes every open report about the same job advert**, as in marketplace. The
+  employer's upheld-report count across all their adverts is on every card, because a pattern of
+  charging candidates is what recruitment fraud looks like and it is invisible on one card.
 
 ## Words the platform parses
 
@@ -136,6 +145,7 @@ well, because three of them do not survive a guess:
 | Community-life report | `Upheld`, `Dismissed`, `Duplicate` |
 | Community-life subject | `Clear`, `Hidden`, `Suspended` — the *states*, not the verbs |
 | Community report | `Approve`, `Reject`, `Hide`, `Archive`, `Pin`, `Unpin` |
+| Jobs posting | `Hide`, `Unhide`, `Flag`, `Note` — verbs, unlike community-life's states |
 | Insight | `Approve`, `Reject`, `Retire` |
 
 ## Gates
@@ -189,7 +199,6 @@ are configuration section names, and these are the staff ones that are not):
 
 | Declared | What it claims to allow |
 | --- | --- |
-| `jobs:moderate`, `jobs:report` | **Jobs has no reporting and no moderation at all.** No report aggregate, no routes, nothing — the only vertical without the loop every other one has. A member who finds a scam job advert cannot report it and staff cannot take it down. |
 | `trust:queue:manage` | Assign and escalate moderation queue items. |
 | `trust:badge:manage` | Award or revoke a badge outside the automatic rules. |
 | `conversations:moderate` | Moderate direct messages. |
@@ -202,9 +211,11 @@ are configuration section names, and these are the staff ones that are not):
 | `community-life:organization:verify`, `community-life:event:edit:any` | Confirm an organization; edit any event. |
 | `recommendations.candidates:read`, `recommendations.operations:run` | Inspect the candidate projection; run a sweep by hand. |
 
-`providers:administer` was on this list until 19 September 2026, when featuring gave it a route.
-The four staff identity permissions — read any user, read any security events, revoke any session,
-assign roles — were on it until earlier the same week.
+`jobs:moderate` and `jobs:report` were the worst entry on this list and left it on 19 September
+2026. Jobs was the only vertical with no way to report anything: a member who found a scam advert
+could not say so and staff could not take it down. `providers:administer` left the same day, when
+featuring gave it a route. The four staff identity permissions — read any user, read any security
+events, revoke any session, assign roles — were on it until earlier the same week.
 
 ## What is deliberately absent
 

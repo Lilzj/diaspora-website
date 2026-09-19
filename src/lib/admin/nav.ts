@@ -80,6 +80,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['guidesModerate'],
       },
       {
+        href: '/admin/jobs',
+        label: 'Jobs',
+        blurb: 'Reports about job adverts. The ones about money come first.',
+        needs: ['jobsModerate'],
+      },
+      {
         href: '/admin/events',
         label: 'Events',
         blurb: 'Reports about events and the organizations behind them.',
