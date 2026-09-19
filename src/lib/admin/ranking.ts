@@ -51,9 +51,10 @@ export interface RecommendationPolicy {
 }
 
 export async function strategies(surface?: string): Promise<ApiResult<RankingStrategy[]>> {
-  const query = surface ? `?surface=${encodeURIComponent(surface)}` : '';
+  const query = new URLSearchParams();
+  if (surface) query.set('surface', surface);
 
-  return api<RankingStrategy[]>(`/recommendations/operations/strategies${query}`);
+  return api<RankingStrategy[]>(`/recommendations/operations/strategies?${query}`);
 }
 
 export async function policies(): Promise<ApiResult<RecommendationPolicy[]>> {

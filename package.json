@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check:permissions": "node scripts/check-permissions.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:permissions"
+    "check:routes": "node scripts/check-routes.mjs",
+    "check": "npm run typecheck && npm run lint && npm run check:permissions && npm run check:routes"
   },
   "dependencies": {
     "next": "15.5.4",
