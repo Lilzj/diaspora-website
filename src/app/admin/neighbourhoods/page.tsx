@@ -9,29 +9,6 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Neighbourhoods' };
 
-interface Summary {
-  areaId: string;
-  name: string;
-  slug: string;
-  countryCode: string;
-  cityName: string | null;
-  description: string | null;
-  listingCount: number;
-  insightCount: number;
-  isApproved: boolean;
-  completeness: number;
-}
-
-interface Dashboard {
-  totalProfiles: number;
-  approvedProfiles: number;
-  needingReview: number;
-  emptyProfilesWithListings: number;
-  pendingInsights: number;
-  mostActive: Summary[];
-  leastComplete: Summary[];
-}
-
 /**
  * Neighbourhood profiles, and the sign-off that publishes one.
  *
@@ -60,9 +37,7 @@ export default async function NeighbourhoodsPage({
     );
   }
 
-  const result = (await neighbourhoodDashboard()) as
-    | { ok: true; data: Dashboard }
-    | { ok: false; status: number; message: string };
+  const result = await neighbourhoodDashboard();
 
   async function approve(formData: FormData): Promise<void> {
     'use server';

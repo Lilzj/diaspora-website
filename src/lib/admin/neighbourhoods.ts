@@ -66,7 +66,41 @@ export async function approveNeighbourhood(areaId: string): Promise<ApiResult<un
   return api(`/housing/neighborhoods/${areaId}/approve`, { method: 'POST' });
 }
 
-/** What is unwritten, unreviewed and waiting. */
-export async function neighbourhoodDashboard(): Promise<ApiResult<unknown>> {
-  return api('/housing/neighborhoods/dashboard');
+export interface NeighbourhoodSummary {
+  areaId: string;
+  name: string;
+  slug: string;
+  countryCode: string;
+  cityName: string | null;
+  description: string | null;
+  listingCount: number;
+  insightCount: number;
+  isApproved: boolean;
+  /** 0 to 1. How much of the profile somebody has actually written. */
+  completeness: number;
+}
+
+export interface NeighbourhoodDashboard {
+  totalProfiles: number;
+  approvedProfiles: number;
+  /** Profiles past the deployment's review interval. */
+  needingReview: number;
+  /** Places with homes listed in them and nothing written about them. */
+  emptyProfilesWithListings: number;
+  pendingInsights: number;
+  mostActive: NeighbourhoodSummary[];
+  leastComplete: NeighbourhoodSummary[];
+}
+
+/**
+ * What is unwritten, unreviewed and waiting.
+ *
+ * <p>
+ * Typed rather than returned as <code>unknown</code> and cast at the page: a cast
+ * asserts a shape instead of describing one, so the day the platform renames a
+ * field the page renders blanks and the compiler says nothing.
+ * </p>
+ */
+export async function neighbourhoodDashboard(): Promise<ApiResult<NeighbourhoodDashboard>> {
+  return api<NeighbourhoodDashboard>('/housing/neighborhoods/dashboard');
 }
