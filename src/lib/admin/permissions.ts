@@ -75,6 +75,7 @@ export function holdsAny(permissions: readonly string[], keys: readonly Permissi
  * </p>
  */
 export const STAFF_PERMISSIONS: readonly PermissionKey[] = [
+  'suspendUser',
   'readAnyUser',
   'reviewVerification',
   'reviewAppeal',

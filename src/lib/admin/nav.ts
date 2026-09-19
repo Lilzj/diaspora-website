@@ -33,10 +33,18 @@ export const NAV: readonly NavSection[] = [
         needs: ['reviewVerification', 'reviewAppeal'],
       },
       {
+        href: '/admin/appeals',
+        label: 'Appeals',
+        blurb: 'Members contesting a verification, a removal, a suspension or a refusal to publish.',
+        needs: ['reviewAppeal'],
+      },
+      {
         href: '/admin/members',
         label: 'Members',
-        blurb: 'Find an account, read its history, suspend, reinstate or close it.',
-        needs: ['readAnyUser'],
+        // Deliberately not `readAnyUser`: that permission has no route, so gating
+        // the page on it would hide the three actions that do work.
+        blurb: 'Suspend an account, lift a suspension, or close one.',
+        needs: ['suspendUser', 'reinstateUser', 'disableUser'],
       },
     ],
   },

@@ -208,3 +208,71 @@ export async function reviewVerification(
     },
   });
 }
+
+// ── Appeals ─────────────────────────────────────────────────────────────────
+
+/**
+ * A member contesting a decision.
+ *
+ * <p>
+ * The platform's own note on this route is worth carrying over: the review used
+ * to compare the decision against the literals "Approve" and "Escalate" and let
+ * everything else fall through to "not upheld", so a typo silently declined
+ * somebody's appeal and answered 200. The console sends only the three values
+ * the platform names.
+ * </p>
+ */
+export interface Appeal {
+  appealId: string;
+  type: string;
+  targetId: string;
+  reason: string;
+  status: string;
+  explanation: string | null;
+  isCorrectionRequest: boolean;
+  evidenceCount: number;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+/** `AppealType` — what is being contested. */
+export const APPEAL_TYPES = ['Verification', 'Content', 'Suspension', 'Publishing'] as const;
+
+/** `AppealStatus`. The first three are open; the rest are outcomes. */
+export const APPEAL_STATUSES = [
+  'Pending',
+  'UnderReview',
+  'Escalated',
+  'Approved',
+  'Rejected',
+  'Withdrawn',
+] as const;
+
+/** The only three the review route accepts. */
+export const APPEAL_DECISIONS = ['Approve', 'Reject', 'Escalate'] as const;
+
+export async function appealQueue(filters: {
+  status?: string;
+  type?: string;
+  page?: number;
+}): Promise<ApiResult<PagedResult<Appeal>>> {
+  const query = new URLSearchParams();
+  if (filters.status) query.set('status', filters.status);
+  if (filters.type) query.set('type', filters.type);
+  query.set('page', String(filters.page ?? 1));
+  query.set('pageSize', '25');
+
+  return api<PagedResult<Appeal>>(`/trust/appeals/queue?${query}`);
+}
+
+/** Decides an appeal. The explanation is required — it is what the member reads. */
+export async function reviewAppeal(
+  appealId: string,
+  decision: string,
+  explanation: string
+): Promise<ApiResult<unknown>> {
+  return api(`/trust/appeals/${appealId}/review`, {
+    method: 'POST',
+    body: { decision, explanation },
+  });
+}
