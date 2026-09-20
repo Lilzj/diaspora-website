@@ -123,6 +123,25 @@ export async function revokeMemberSessions(
   });
 }
 
+/**
+ * Says again, to the rest of the platform, that this member's phone is verified.
+ *
+ * Trust keeps its own record of a member's verifications and was never told about
+ * a phone, so its checklist showed "Phone Linked — Verify" to everybody. New
+ * verifications announce themselves now; accounts verified before that cannot,
+ * because confirming an already-verified phone is a no-op.
+ *
+ * Changes nothing in Identity. A member whose phone is not verified is refused
+ * rather than announced.
+ */
+export async function republishPhoneVerification(
+  userId: string
+): Promise<ApiResult<unknown>> {
+  return api(`/admin/accounts/${userId}/republish-phone-verification`, {
+    method: 'POST',
+  });
+}
+
 /** The roles the platform has, in the order they escalate. */
 export const ROLES = [
   { value: 'CommunityUser', label: 'Community member', staff: false },

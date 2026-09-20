@@ -11,6 +11,7 @@ import {
   memberHistory,
   reinstateMember,
   revokeMemberSessions,
+  republishPhoneVerification,
   suspendMember,
   type AdminMember,
   type SecurityEvent,
@@ -46,6 +47,7 @@ export default async function MembersPage({
     revoke: holds(session.permissions, 'revokeAnySession'),
     roles: holds(session.permissions, 'assignRoles'),
     history: holds(session.permissions, 'readAnySecurityEvents'),
+    republish: holds(session.permissions, 'republishMemberFacts'),
   };
 
   const found = term && can.read ? await findMember(term) : null;
@@ -82,7 +84,9 @@ export default async function MembersPage({
               ? await revokeMemberSessions(userId, reason || undefined)
               : action === 'role'
                 ? await assignRole(userId, role, reason || undefined)
-                : null;
+                : action === 'republish-phone'
+                  ? await republishPhoneVerification(userId)
+                  : null;
 
     if (!outcome) back('Choose what to do.');
     if (outcome && !outcome.ok) {
@@ -187,6 +191,12 @@ export default async function MembersPage({
                       can.revoke,
                     ],
                     ['role', 'Change their role', 'Signs them out so it takes effect.', can.roles],
+                    [
+                      'republish-phone',
+                      'Re-announce their verified phone',
+                      'For accounts verified before Trust was told. Changes nothing here.',
+                      can.republish,
+                    ],
                     ['disable', 'Close the account', 'The heaviest action here.', can.disable],
                   ].map(([value, label, blurb, allowed]) =>
                     allowed ? (

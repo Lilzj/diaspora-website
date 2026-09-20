@@ -23,6 +23,7 @@ export const PERMISSIONS = {
   revokeAnySession: 'identity:sessions:revoke-any',
   readAnySecurityEvents: 'identity:security-events:read-any',
   assignRoles: 'identity:roles:assign',
+  republishMemberFacts: 'identity:users:republish-facts',
 
   // ── Trust: verification, appeals, the moderation queue ────────────────
   reviewVerification: 'trust:verification:review',
