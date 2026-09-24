@@ -47,14 +47,10 @@ export const NAV: readonly NavSection[] = [
     ],
   },
   {
-    title: 'Content',
+    // Where something arrives and somebody decides. Every entry here is a
+    // queue with a person waiting at the other end of it.
+    title: 'Moderation',
     items: [
-      {
-        href: '/admin/insights',
-        label: 'Insights',
-        blurb: "What members wrote about their neighbourhood, waiting to be let through.",
-        needs: ['insightModerate'],
-      },
       {
         href: '/admin/triage',
         label: 'Triage',
@@ -80,16 +76,16 @@ export const NAV: readonly NavSection[] = [
         needs: ['marketplaceModerate'],
       },
       {
-        href: '/admin/guides',
-        label: 'Guides',
-        blurb: 'Guides flagged or hidden, and the trail that explains why.',
-        needs: ['guidesModerate'],
-      },
-      {
         href: '/admin/jobs',
         label: 'Jobs',
         blurb: 'Reports about job adverts. The ones about money come first.',
         needs: ['jobsModerate'],
+      },
+      {
+        href: '/admin/guides',
+        label: 'Guides',
+        blurb: 'Guides flagged or hidden, and the trail that explains why.',
+        needs: ['guidesModerate'],
       },
       {
         href: '/admin/events',
@@ -98,11 +94,38 @@ export const NAV: readonly NavSection[] = [
         needs: ['communityLifeModerate'],
       },
       {
+        href: '/admin/insights',
+        label: 'Insights',
+        blurb: "What members wrote about their neighbourhood, waiting to be let through.",
+        needs: ['insightModerate'],
+      },
+      {
+        href: '/admin/neighbourhoods',
+        label: 'Neighbourhoods',
+        blurb: 'Profiles waiting to be signed off, and the places members find empty.',
+        needs: ['neighbourhoodManage'],
+      },
+      {
         href: '/admin/notices',
         label: 'Official notices',
         blurb: 'Did that authority really issue this? Confirm the source, or send it back.',
         needs: ['verifyNotices'],
       },
+      {
+        href: '/admin/media',
+        label: 'Quarantine',
+        blurb: 'Files a scanner refused. Each one is an upload that never appeared.',
+        needs: ['mediaAdminister'],
+      },
+    ],
+  },
+  {
+    // What the platform publishes in its own name. Nothing arrives here; these
+    // are maintained. Filed apart from the queues because a full inbox and a
+    // stale country page are not the same kind of work, and sixteen entries
+    // under one heading made the console a list to search rather than read.
+    title: 'Reference',
+    items: [
       {
         href: '/admin/countries',
         label: 'Country pages',
@@ -128,22 +151,10 @@ export const NAV: readonly NavSection[] = [
         needs: ['manageAuthorities'],
       },
       {
-        href: '/admin/media',
-        label: 'Quarantine',
-        blurb: 'Files a scanner refused. Each one is an upload that never appeared.',
-        needs: ['mediaAdminister'],
-      },
-      {
         href: '/admin/providers',
         label: 'Providers',
         blurb: 'Businesses members are sent to. Suspend, reinstate, and fill the carousel.',
         needs: ['providersAdminister'],
-      },
-      {
-        href: '/admin/neighbourhoods',
-        label: 'Neighbourhoods',
-        blurb: 'Profiles waiting to be signed off, and the places members find empty.',
-        needs: ['neighbourhoodManage'],
       },
     ],
   },
