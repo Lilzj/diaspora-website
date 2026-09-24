@@ -3,6 +3,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 
 import { ACCESS_COOKIE, REFRESH_COOKIE } from './config';
+import { deleteChunked, readChunked, writeChunked } from './token-cookies';
 
 /**
  * What the console knows about whoever is signed in.
@@ -92,61 +93,9 @@ function claimOne(claims: Record<string, unknown>, ...names: string[]): string {
 // server-side session store, is a database for something the token already says.
 
 /** Headroom under the 4096-byte cap for the cookie name, path and flags. */
-const CHUNK_BYTES = 3500;
-
-/**
- * More than any real token needs, and a bound on the read loop so a malformed
- * jar cannot spin.
- */
-const MAX_CHUNKS = 12;
-
-function writeChunked(
-  jar: Awaited<ReturnType<typeof cookies>>,
-  name: string,
-  value: string,
-  options: Parameters<Awaited<ReturnType<typeof cookies>>['set']>[2]
-): void {
-  const parts: string[] = [];
-  for (let at = 0; at < value.length; at += CHUNK_BYTES) {
-    parts.push(value.slice(at, at + CHUNK_BYTES));
-  }
-
-  parts.forEach((part, index) => jar.set(`${name}.${index}`, part, options));
-
-  // A shorter token than last time leaves the tail behind, and a stale tail
-  // concatenates into rubbish. Clear beyond what was just written.
-  for (let index = parts.length; index < MAX_CHUNKS; index += 1) {
-    jar.delete(`${name}.${index}`);
-  }
-
-  // The unchunked form this replaced, so an existing session does not keep a
-  // half-token that would now be read in preference to the chunks.
-  jar.delete(name);
-}
-
-function readChunked(
-  jar: Awaited<ReturnType<typeof cookies>>,
-  name: string
-): string | null {
-  let value = '';
-
-  for (let index = 0; index < MAX_CHUNKS; index += 1) {
-    const part = jar.get(`${name}.${index}`)?.value;
-    if (part === undefined) break;
-    value += part;
-  }
-
-  // Falls back to the single cookie, which is what a small token written by an
-  // older build looks like.
-  return value || jar.get(name)?.value || null;
-}
-
-function deleteChunked(jar: Awaited<ReturnType<typeof cookies>>, name: string): void {
-  jar.delete(name);
-  for (let index = 0; index < MAX_CHUNKS; index += 1) {
-    jar.delete(`${name}.${index}`);
-  }
-}
+// The chunking itself lives in `token-cookies`, because the middleware writes
+// these same cookies through a different API and two copies of "cut at 3500"
+// would eventually disagree.
 
 /** The session the current request carries, or null when there is none. */
 export async function currentSession(): Promise<StaffSession | null> {

@@ -39,6 +39,19 @@ export interface ModerationQueueItem {
   createdAt: string;
 }
 
+/**
+ * Unused here since 24 Sep 2026, and kept out of `moderationQueue`.
+ *
+ * <p>
+ * <b>The queue never answered in this shape.</b> `GetModerationQueueQuery` is
+ * declared `IQuery<IReadOnlyList<ModerationQueueItemResponse>>` — a plain list —
+ * so `data.items` was always undefined, `/admin/reports` threw
+ * <code>Cannot read properties of undefined (reading 'length')</code> on its
+ * first render, and the Community moderation queue could not be opened at all.
+ * Typing it as a page did not make it one; it only moved the failure from the
+ * type checker to a moderator.
+ * </p>
+ */
 export interface CursorPage<T> {
   items: T[];
   nextCursor?: string | null;
@@ -66,14 +79,16 @@ export async function moderationQueue(filters: {
   reason?: string;
   cursor?: string;
   limit?: number;
-}): Promise<ApiResult<CursorPage<ModerationQueueItem>>> {
+}): Promise<ApiResult<ModerationQueueItem[]>> {
   const query = new URLSearchParams();
   if (filters.contentType) query.set('contentType', filters.contentType);
   if (filters.reason) query.set('reason', filters.reason);
   if (filters.cursor) query.set('cursor', filters.cursor);
   query.set('limit', String(filters.limit ?? 25));
 
-  return api<CursorPage<ModerationQueueItem>>(`/community/moderation/queue?${query}`);
+  // A list. `cursor` is still sent because the endpoint accepts it, but nothing
+  // comes back to page with, so the screen shows one `limit`-sized batch.
+  return api<ModerationQueueItem[]>(`/community/moderation/queue?${query}`);
 }
 
 export interface ReportReason {

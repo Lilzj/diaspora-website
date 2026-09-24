@@ -92,14 +92,14 @@ export default async function ReportsPage({
 
       {!result.ok ? (
         <Failure message={result.message} status={result.status} />
-      ) : result.data.items.length === 0 ? (
+      ) : result.data.length === 0 ? (
         <Empty
           title="No open reports"
           detail="Nothing in the community is waiting on a moderator."
         />
       ) : (
         <div className="space-y-4">
-          {result.data.items.map((item) => (
+          {result.data.map((item) => (
             <ReportCard
               key={`${item.contentType}:${item.contentId}`}
               item={item}

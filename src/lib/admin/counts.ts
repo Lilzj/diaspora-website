@@ -106,7 +106,8 @@ const COUNTERS: Record<string, () => Promise<QueueCount>> = {
   '/admin/verifications': async () => fromTotal(await verificationQueue({ pageSize: 1 })),
   '/admin/appeals': async () => fromTotal(await appealQueue({ page: 1 })),
   '/admin/triage': async () => fromTotal(await triageQueue({})),
-  '/admin/reports': async () => fromPage(await moderationQueue({ limit: 25 }), 25),
+  // A list, not a page — see the note on `CursorPage` in `moderation`.
+  '/admin/reports': async () => fromList(await moderationQueue({ limit: 25 }), 25),
   '/admin/housing': async () => fromList(await housingReports({ openOnly: true }), 50),
   '/admin/marketplace': async () => fromPage(await marketplaceReports('Open'), 25),
   '/admin/guides': async () => fromPage(await guideQueue('Flagged'), 25),
