@@ -251,6 +251,22 @@ export const APPEAL_STATUSES = [
 /** The only three the review route accepts. */
 export const APPEAL_DECISIONS = ['Approve', 'Reject', 'Escalate'] as const;
 
+/**
+ * Finishes an approval that never reached the member's standing.
+ *
+ * An approval is two writes and only one of them is the status. Anything that
+ * marks a request approved outside the review route leaves the member holding an
+ * approved verification that granted them nothing — no tier, no badge, no points.
+ * The platform's first Admin was bootstrapped that way, in SQL, because there was
+ * no staff account to approve anything and no route to make one.
+ *
+ * It decides nothing: a request that is not already approved is refused, and a
+ * second run is refused rather than paying the award twice.
+ */
+export async function reapplyVerificationOutcome(id: string): Promise<ApiResult<unknown>> {
+  return api(`/trust/verifications/${id}/reapply-outcome`, { method: 'POST' });
+}
+
 export async function appealQueue(filters: {
   status?: string;
   type?: string;

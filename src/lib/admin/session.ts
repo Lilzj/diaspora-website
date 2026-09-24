@@ -68,10 +68,90 @@ function claimOne(claims: Record<string, unknown>, ...names: string[]): string {
   return '';
 }
 
+
+// ── Why these cookies are written in pieces ──────────────────────────────────
+//
+// **The console could not get past its first page.** Sign-in appeared to work —
+// the server action set the cookie in its own request-scoped jar and rendered
+// the page in the same cycle — and the very next navigation bounced to the login
+// screen. Nothing was logged anywhere, because nothing failed: the browser had
+// silently declined to store the cookie and simply sent no cookie afterwards.
+//
+// An access token carries one claim per permission. An Admin holds 232 of them,
+// which is about 5.8 KB of permission strings, roughly 10 KB once it is a signed
+// JWT. **A browser cookie caps at 4096 bytes**, name and attributes included, and
+// an oversized one is dropped without an error.
+//
+// The mobile app never hit this: it keeps its tokens in secure storage, which has
+// no such limit. The console is the first thing to put a platform token in a
+// cookie.
+//
+// So each token is stored as `<name>.0`, `<name>.1`, … and read back by
+// concatenating them in order. This is the same shape ASP.NET uses for its own
+// oversized auth cookies, and it keeps `httpOnly` — the alternative, a
+// server-side session store, is a database for something the token already says.
+
+/** Headroom under the 4096-byte cap for the cookie name, path and flags. */
+const CHUNK_BYTES = 3500;
+
+/**
+ * More than any real token needs, and a bound on the read loop so a malformed
+ * jar cannot spin.
+ */
+const MAX_CHUNKS = 12;
+
+function writeChunked(
+  jar: Awaited<ReturnType<typeof cookies>>,
+  name: string,
+  value: string,
+  options: Parameters<Awaited<ReturnType<typeof cookies>>['set']>[2]
+): void {
+  const parts: string[] = [];
+  for (let at = 0; at < value.length; at += CHUNK_BYTES) {
+    parts.push(value.slice(at, at + CHUNK_BYTES));
+  }
+
+  parts.forEach((part, index) => jar.set(`${name}.${index}`, part, options));
+
+  // A shorter token than last time leaves the tail behind, and a stale tail
+  // concatenates into rubbish. Clear beyond what was just written.
+  for (let index = parts.length; index < MAX_CHUNKS; index += 1) {
+    jar.delete(`${name}.${index}`);
+  }
+
+  // The unchunked form this replaced, so an existing session does not keep a
+  // half-token that would now be read in preference to the chunks.
+  jar.delete(name);
+}
+
+function readChunked(
+  jar: Awaited<ReturnType<typeof cookies>>,
+  name: string
+): string | null {
+  let value = '';
+
+  for (let index = 0; index < MAX_CHUNKS; index += 1) {
+    const part = jar.get(`${name}.${index}`)?.value;
+    if (part === undefined) break;
+    value += part;
+  }
+
+  // Falls back to the single cookie, which is what a small token written by an
+  // older build looks like.
+  return value || jar.get(name)?.value || null;
+}
+
+function deleteChunked(jar: Awaited<ReturnType<typeof cookies>>, name: string): void {
+  jar.delete(name);
+  for (let index = 0; index < MAX_CHUNKS; index += 1) {
+    jar.delete(`${name}.${index}`);
+  }
+}
+
 /** The session the current request carries, or null when there is none. */
 export async function currentSession(): Promise<StaffSession | null> {
   const jar = await cookies();
-  const token = jar.get(ACCESS_COOKIE)?.value;
+  const token = readChunked(jar, ACCESS_COOKIE);
   if (!token) return null;
 
   const claims = readClaims(token);
@@ -99,12 +179,12 @@ export async function currentSession(): Promise<StaffSession | null> {
 /** The bearer token for a server-side call, if the request carries one. */
 export async function accessToken(): Promise<string | null> {
   const jar = await cookies();
-  return jar.get(ACCESS_COOKIE)?.value ?? null;
+  return readChunked(jar, ACCESS_COOKIE);
 }
 
 export async function refreshToken(): Promise<string | null> {
   const jar = await cookies();
-  return jar.get(REFRESH_COOKIE)?.value ?? null;
+  return readChunked(jar, REFRESH_COOKIE);
 }
 
 /**
@@ -121,7 +201,7 @@ export async function storeTokens(tokens: TokenPair): Promise<void> {
   const jar = await cookies();
   const secure = process.env.NODE_ENV === 'production';
 
-  jar.set(ACCESS_COOKIE, tokens.accessToken, {
+  writeChunked(jar, ACCESS_COOKIE, tokens.accessToken, {
     httpOnly: true,
     secure,
     sameSite: 'lax',
@@ -129,7 +209,7 @@ export async function storeTokens(tokens: TokenPair): Promise<void> {
     expires: new Date(tokens.accessTokenExpiresAt),
   });
 
-  jar.set(REFRESH_COOKIE, tokens.refreshToken, {
+  writeChunked(jar, REFRESH_COOKIE, tokens.refreshToken, {
     httpOnly: true,
     secure,
     sameSite: 'lax',
@@ -141,6 +221,6 @@ export async function storeTokens(tokens: TokenPair): Promise<void> {
 /** Forgets the session on this browser. The platform's own revocation is separate. */
 export async function clearTokens(): Promise<void> {
   const jar = await cookies();
-  jar.delete(ACCESS_COOKIE);
-  jar.delete(REFRESH_COOKIE);
+  deleteChunked(jar, ACCESS_COOKIE);
+  deleteChunked(jar, REFRESH_COOKIE);
 }

@@ -7,6 +7,7 @@ import { requirePermission } from '@/lib/admin/guard';
 import {
   REJECTION_REASONS,
   rejectionLabel,
+  reapplyVerificationOutcome,
   reviewVerification,
   verification,
 } from '@/lib/admin/trust';
@@ -52,6 +53,22 @@ export default async function ReviewVerificationPage({
   }
 
   const result = await verification(id);
+
+  /**
+   * The repair, kept separate from the decision because it is not one.
+   */
+  async function reapply(): Promise<void> {
+    'use server';
+
+    const outcome = await reapplyVerificationOutcome(id);
+
+    if (!outcome.ok) {
+      redirect(`/admin/verifications/${id}?error=${encodeURIComponent(outcome.message)}`);
+    }
+
+    revalidatePath('/admin/verifications');
+    redirect(`/admin/verifications/${id}?done=reapplied`);
+  }
 
   async function decide(formData: FormData): Promise<void> {
     'use server';
@@ -182,6 +199,35 @@ export default async function ReviewVerificationPage({
             )}
           </Card>
         </div>
+
+        {record.status === 'Approved' ? (
+          <Card>
+            <div className="border-b border-stone-100 px-5 py-3">
+              <h2 className="text-sm font-bold text-stone-900">Already decided</h2>
+            </div>
+
+            <div className="space-y-3 px-5 py-5">
+              <p className="text-sm text-stone-600">
+                This was approved. If the member still has no badge, no tier and no points from
+                it, the approval never reached their standing — which happens when something
+                marked it approved outside the review route.
+              </p>
+
+              <form action={reapply}>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-bold text-white"
+                >
+                  Apply it to their standing
+                </button>
+              </form>
+
+              <p className="text-xs text-stone-500">
+                Decides nothing, and refuses a second run rather than paying the award twice.
+              </p>
+            </div>
+          </Card>
+        ) : null}
 
         <Card>
           <div className="border-b border-stone-100 px-5 py-3">
