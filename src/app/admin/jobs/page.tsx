@@ -251,6 +251,7 @@ export default async function JobsModerationPage({
                         Resolution — kept on the trail, not sent to the reporter
                         <input
                           name="resolution"
+                          required
                           className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                           placeholder="What you found, in a sentence."
                         />
@@ -293,6 +294,7 @@ export default async function JobsModerationPage({
                         Act on the advert
                         <select
                           name="action"
+                          required
                           defaultValue=""
                           className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                         >

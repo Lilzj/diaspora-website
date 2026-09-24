@@ -127,6 +127,7 @@ export default async function RefundsPage({
                   Note — the member reads this, whichever button you press
                   <input
                     name="note"
+                    required
                     className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                     placeholder="What you decided, and why."
                   />

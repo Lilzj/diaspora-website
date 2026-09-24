@@ -298,6 +298,7 @@ export default async function TriagePage({
                       Decision
                       <select
                         name="action"
+                        required
                         defaultValue=""
                         className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                       >

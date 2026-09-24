@@ -191,6 +191,7 @@ export default async function MarketplaceModerationPage({
                       First, the listing
                       <select
                         name="action"
+                        required
                         defaultValue=""
                         className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                       >
@@ -229,6 +230,7 @@ export default async function MarketplaceModerationPage({
                       Then close the report — kept on the trail, never sent verbatim
                       <input
                         name="resolution"
+                        required
                         className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                         placeholder="What you found, in a sentence."
                       />

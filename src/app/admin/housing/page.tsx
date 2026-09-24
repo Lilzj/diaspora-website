@@ -197,6 +197,7 @@ export default async function HousingModerationPage({
                       Resolution — kept on the trail, not sent to anybody
                       <input
                         name="resolution"
+                        required
                         className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                         placeholder="What you found, in a sentence."
                       />
@@ -238,6 +239,7 @@ export default async function HousingModerationPage({
                       Act on the listing
                       <select
                         name="action"
+                        required
                         defaultValue=""
                         className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                       >
