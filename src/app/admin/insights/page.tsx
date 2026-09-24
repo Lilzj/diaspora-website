@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { Card, Chip, Empty, Failure, PageHeader, When } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
 import { INSIGHT_ACTIONS, decideInsight, pendingInsights } from '@/lib/admin/neighbourhoods';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,6 +153,12 @@ export default async function InsightsPage({
                     className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                     placeholder="What the author is told."
                   />
+                <RequiredWhen
+                  field="note"
+                  watch="action"
+                  when={['Reject']}
+                  hint="A rejection needs a note — the author reads it."
+                />
                 </label>
 
                 <button

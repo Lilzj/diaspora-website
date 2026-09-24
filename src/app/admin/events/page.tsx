@@ -10,6 +10,7 @@ import {
   communityLifeReports,
   resolveCommunityLifeReport,
 } from '@/lib/admin/events';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -219,6 +220,12 @@ export default async function EventsModerationPage({
                     className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs font-medium normal-case tracking-normal text-stone-800"
                     placeholder="The identifier of the listing everybody keeps."
                   />
+                <RequiredWhen
+                  field="mergedIntoSubjectId"
+                  watch="outcome"
+                  when={['Duplicate']}
+                  hint="A duplicate needs the identifier of the listing that survives."
+                />
                 </label>
 
                 <button

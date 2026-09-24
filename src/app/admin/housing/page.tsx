@@ -9,6 +9,7 @@ import {
   moderateHousingListing,
   resolveHousingReport,
 } from '@/lib/admin/listings';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -261,6 +262,12 @@ export default async function HousingModerationPage({
                         className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                         placeholder="Required for everything but a clear."
                       />
+                    <RequiredWhen
+                      field="reason"
+                      watch="action"
+                      unless={['Clear']}
+                      hint="Every action but a clear needs a reason on the trail."
+                    />
                     </label>
 
                     <button

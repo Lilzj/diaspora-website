@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { Card, Chip, Empty, Failure, PageHeader } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
 import { NOTICE_STATUSES, noticeQueue, verifyNotice } from '@/lib/admin/notices';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -183,6 +184,12 @@ export default async function NoticesPage({
                       className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                       placeholder="Where you checked, or what did not hold up."
                     />
+                  <RequiredWhen
+                    field="note"
+                    button="approved"
+                    when={['no']}
+                    hint="A refusal needs a note — the editor gets the notice back with it."
+                  />
                   </label>
 
                   <div className="flex flex-wrap gap-2">

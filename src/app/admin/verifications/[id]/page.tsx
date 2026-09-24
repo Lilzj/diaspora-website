@@ -11,6 +11,7 @@ import {
   reviewVerification,
   verification,
 } from '@/lib/admin/trust';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -288,6 +289,12 @@ export default async function ReviewVerificationPage({
                   </option>
                 ))}
               </select>
+              <RequiredWhen
+                field="rejectionReason"
+                watch="decision"
+                when={['Reject']}
+                hint="A rejection needs a reason — it is what the member is told."
+              />
             </div>
 
             <div>

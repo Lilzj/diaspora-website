@@ -5,6 +5,7 @@ import { Card, Chip, Empty, Failure, PageHeader, When } from '@/components/admin
 import { requirePermission } from '@/lib/admin/guard';
 import { holds } from '@/lib/admin/permissions';
 import { fileSize, quarantine, releaseQuarantine, requeueProcessing } from '@/lib/admin/media';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -172,6 +173,12 @@ export default async function MediaPage({
                       className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                       placeholder="Why this file is safe after all."
                     />
+                  <RequiredWhen
+                    field="reason"
+                    button="intent"
+                    when={['release']}
+                    hint="Releasing a flagged file takes a reason. It is what explains this in six months."
+                  />
                   </label>
 
                   <div className="flex flex-wrap gap-2">

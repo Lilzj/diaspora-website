@@ -11,6 +11,7 @@ import {
   moderateMarketplaceListing,
   resolveMarketplaceReport,
 } from '@/lib/admin/listings';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -213,6 +214,12 @@ export default async function MarketplaceModerationPage({
                         className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                         placeholder="Required for everything but a restore."
                       />
+                    <RequiredWhen
+                      field="reason"
+                      watch="action"
+                      unless={['Restore']}
+                      hint="Everything but a restore needs a reason."
+                    />
                     </label>
 
                     <button

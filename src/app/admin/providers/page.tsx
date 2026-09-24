@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { Card, Chip, Empty, Failure, PageHeader } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
 import { featuredProviders, providers, setProviderFeatured, setProviderStatus } from '@/lib/admin/providers';
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -213,6 +214,12 @@ export default async function ProvidersPage({
                     className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
                     placeholder="What they need to put right."
                   />
+                <RequiredWhen
+                  field="reason"
+                  button="intent"
+                  when={['suspend']}
+                  hint="A suspension needs a reason. The owner is shown it."
+                />
                 </label>
 
                 <div className="flex flex-wrap gap-2">
