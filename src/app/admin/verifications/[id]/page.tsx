@@ -6,6 +6,7 @@ import { Card, Chip, Failure, PageHeader, When } from '@/components/admin/Shell'
 import { requirePermission } from '@/lib/admin/guard';
 import {
   REJECTION_REASONS,
+  platformLink,
   rejectionLabel,
   reapplyVerificationOutcome,
   reviewVerification,
@@ -152,7 +153,15 @@ export default async function ReviewVerificationPage({
             <dl className="divide-y divide-stone-100">
               {[
                 ['Status', <Chip key="s">{record.status}</Chip>],
-                ['Member', <code key="m" className="text-xs">{record.userId}</code>],
+                [
+                  'Member',
+                  <span key="m" className="block">
+                    <span className="block font-semibold">
+                      {result.data.memberName ?? 'Name not available'}
+                    </span>
+                    <code className="text-[11px] text-stone-400">{record.userId}</code>
+                  </span>,
+                ],
                 ['Submitted', <When key="d" iso={record.submittedAt} />],
                 ['Nationality', record.nationality ?? '—'],
                 ['Country of residence', record.residenceCountry ?? '—'],
@@ -183,21 +192,59 @@ export default async function ReviewVerificationPage({
               </p>
             ) : (
               <ul className="divide-y divide-stone-100">
-                {documents.map((document) => (
-                  <li
-                    key={document.documentId}
-                    className="flex items-center justify-between gap-4 px-5 py-3 text-sm"
-                  >
-                    <span className="font-semibold text-stone-800">
-                      {document.type ?? 'Document'}
-                    </span>
-                    <span className="text-stone-500">
-                      <When iso={document.uploadedAt} />
-                    </span>
-                  </li>
-                ))}
+                {documents.map((document) => {
+                  const link = platformLink(document.documentUrl);
+
+                  return (
+                    <li key={document.documentId} className="space-y-3 px-5 py-4 text-sm">
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="font-semibold text-stone-800">
+                          {humanise(document.documentType)}
+                        </span>
+                        <Chip>{document.status}</Chip>
+                      </div>
+
+                      <dl className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-1.5">
+                        {[
+                          ['Number', document.documentNumber],
+                          ['Issued by', document.issuingCountry],
+                          ['Issued on', document.issuedOn],
+                          ['Expires on', document.expiresOn],
+                        ].map(([label, value]) => (
+                          <div key={label} className="contents">
+                            <dt className="font-semibold text-stone-500">{label}</dt>
+                            <dd className="text-stone-800">{value ?? '—'}</dd>
+                          </div>
+                        ))}
+                        <dt className="font-semibold text-stone-500">Uploaded</dt>
+                        <dd className="text-stone-800">
+                          <When iso={document.uploadedAt} />
+                        </dd>
+                      </dl>
+
+                      <MediaPreview url={link} label={`${humanise(document.documentType)} image`} />
+                    </li>
+                  );
+                })}
               </ul>
             )}
+          </Card>
+
+          <Card>
+            <div className="border-b border-stone-100 px-5 py-3">
+              <h2 className="text-sm font-bold text-stone-900">Selfie</h2>
+            </div>
+            <div className="px-5 py-4">
+              {result.data.selfieUrl ? (
+                <MediaPreview url={platformLink(result.data.selfieUrl)} label="Selfie" />
+              ) : (
+                <p className="text-sm text-stone-500">No selfie was taken with this submission.</p>
+              )}
+              <p className="mt-3 text-xs text-stone-500">
+                Compare the face with the photograph on the document. Links expire after ten
+                minutes; reload the page to see them again.
+              </p>
+            </div>
           </Card>
         </div>
 
@@ -344,5 +391,42 @@ export default async function ReviewVerificationPage({
         </Card>
       </div>
     </>
+  );
+}
+
+/** `NationalId` → `National id`. The platform sends enum names. */
+function humanise(value: string): string {
+  const spaced = value.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/**
+ * One uploaded file, shown large enough to read a passport's data page.
+ *
+ * <p>
+ * Opens in a new tab at full size. Rendered as an image whatever the file is:
+ * the app only uploads photographs, and a file that is not one shows its
+ * alternative text with the link still working, which says what happened.
+ * </p>
+ */
+function MediaPreview({ url, label }: { url: string | null; label: string }) {
+  if (!url) {
+    return (
+      <p className="rounded-lg border border-dashed border-stone-300 px-3 py-4 text-xs text-stone-500">
+        The file cannot be shown: the platform did not return a link for it.
+      </p>
+    );
+  }
+
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="block">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived link; next/image would cache it */}
+      <img
+        src={url}
+        alt={label}
+        className="max-h-96 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
+      />
+      <span className="mt-1 block text-xs font-semibold text-amber-700">Open full size</span>
+    </a>
   );
 }

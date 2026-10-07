@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { api, type ApiResult } from './api';
+import { API_BASE_URL } from './config';
 
 /**
  * The verification review surface, as the platform actually exposes it.
@@ -146,11 +147,26 @@ export async function verificationQueue(
   return api<PagedResult<VerificationQueueItem>>(`/trust/verifications/queue?${query}`);
 }
 
+/**
+ * `VerificationDocumentResponse`, field for field. The previous declaration read
+ * `type` and `mediaId`, neither of which the platform sends, so every document
+ * rendered as "Document" and its number, country, dates and file were never shown.
+ */
 export interface VerificationDocument {
   documentId: string;
-  type?: string;
-  mediaId?: string;
-  uploadedAt?: string;
+  documentType: string;
+  status: string;
+  /** Signed, valid for ten minutes. Null when the file cannot be served. */
+  documentUrl: string | null;
+  originalFileName: string | null;
+  sizeInBytes: number;
+  documentNumber: string | null;
+  issuingCountry: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  version: number;
+  reviewComment: string | null;
+  uploadedAt: string;
 }
 
 export interface VerificationDetail {
@@ -171,6 +187,25 @@ export interface VerificationDetail {
     documentCount: number;
   };
   documents: VerificationDocument[];
+  /** Staff only. Null when the name cannot be resolved. */
+  memberName?: string | null;
+  /** Staff only. Signed, valid for ten minutes; null when no selfie was taken. */
+  selfieUrl?: string | null;
+}
+
+/**
+ * Makes a platform link loadable from the browser.
+ *
+ * <p>
+ * The platform returns media links relative to its own origin unless it is told
+ * a public base URL, and the console runs on a different one. The link carries
+ * its own signature, so the browser can load it without the console's session.
+ * </p>
+ */
+export function platformLink(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^https?:\/\//.test(url)) return url;
+  return `${new URL(API_BASE_URL).origin}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
 export async function verification(id: string): Promise<ApiResult<VerificationDetail>> {

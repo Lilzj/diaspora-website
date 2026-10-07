@@ -28,11 +28,24 @@ import type { NextConfig } from 'next';
  */
 const isDevelopment = process.env.NODE_ENV === 'development';
 
+/**
+ * The platform's origin, for images only.
+ *
+ * A reviewer has to see the passport and the selfie they are deciding on. The
+ * platform hands the console a signed link to each, valid for ten minutes, and
+ * the browser loads it directly — so `img-src` admits that one origin. Nothing
+ * else widens: scripts, styles and `connect-src` still name this origin alone,
+ * so the page can display the platform's images but cannot call it.
+ */
+const PLATFORM_ORIGIN = new URL(
+  process.env.DIASPORA_API_URL ?? 'https://diaspora-api.fly.dev/api/v1',
+).origin;
+
 const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${PLATFORM_ORIGIN}`,
   "font-src 'self' data:",
   "connect-src 'self'",
   "form-action 'self'",
