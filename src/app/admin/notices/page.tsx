@@ -78,7 +78,11 @@ export default async function NoticesPage({
       <PageHeader
         title="Official notices"
         lead="Did that authority really issue this? That is the only question here — not whether the notice is true."
-      />
+      >
+        <a href="/admin/notices/new" className="rounded-lg bg-teal-500 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-teal-600">
+          New notice
+        </a>
+      </PageHeader>
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {NOTICE_STATUSES.map((entry) => (
@@ -107,7 +111,11 @@ export default async function NoticesPage({
 
       {done ? (
         <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          Source {done}.
+          {done === 'published'
+            ? 'Notice published. Members see it as posted by Diaspora platform admin.'
+            : done === 'saved'
+              ? 'Notice saved as a draft.'
+              : `Source ${done}.`}
         </p>
       ) : null}
 

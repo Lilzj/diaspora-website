@@ -114,7 +114,14 @@ export default async function DirectoriesPage({
       <PageHeader
         title="Directories"
         lead="Where a member turns up in person, and what we told them the rules were. Being wrong here costs a journey."
-      />
+      >
+        <a href="/admin/directories/visas/new" className="rounded-lg bg-teal-500 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-teal-600">
+          New visa advisory
+        </a>
+        <a href="/admin/directories/embassies/new" className="rounded-lg bg-teal-500 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-teal-600">
+          New embassy
+        </a>
+      </PageHeader>
 
       {!known.ok ? (
         <Failure message={known.message} status={known.status} />
@@ -152,7 +159,11 @@ export default async function DirectoriesPage({
 
       {done ? (
         <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          Record {done}.
+          {done === 'visa'
+            ? 'Visa advisory saved. Members see it as posted by Diaspora platform admin.'
+            : done === 'embassy'
+              ? 'Embassy saved. Members see it as posted by Diaspora platform admin.'
+              : `Record ${done}.`}
         </p>
       ) : null}
 
