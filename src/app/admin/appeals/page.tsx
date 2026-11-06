@@ -210,7 +210,7 @@ export default async function AppealsPage({
                     </div>
 
                     <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Explanation — the member reads this
+                      Explanation — shown on the member&apos;s Trust timeline; they are not notified yet
                       <textarea
                         name="explanation"
                         rows={2}

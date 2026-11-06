@@ -20,7 +20,11 @@ export interface AccessStateResult {
   [key: string]: unknown;
 }
 
-/** Suspends an account. A reason is required; the member is told it. */
+/**
+ * Suspends an account. A reason is required and recorded. The member is told
+ * their account is now suspended, but not why: the notice carries only the new
+ * state (checked 6 Nov 2026).
+ */
 export async function suspendMember(
   userId: string,
   reason: string,

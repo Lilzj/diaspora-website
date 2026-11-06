@@ -20,9 +20,10 @@ export const metadata = { title: 'Refunds' };
  * </p>
  *
  * <p>
- * The decision note reaches the member either way, which is why a rejection
- * without one is refused here: somebody who asked for their money back and was
- * told only "no" will ask again, and rightly.
+ * A note is required either way, and is recorded with the decision. It does
+ * **not** reach the member yet: nothing sends a refund decision to anyone
+ * (checked 6 Nov 2026), so an approved payer hears only that money came back
+ * and a refused one hears nothing. The page says so rather than promising it.
  * </p>
  */
 export default async function RefundsPage({
@@ -87,7 +88,7 @@ export default async function RefundsPage({
         <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
           {done === 'approved'
             ? 'Approved, and the payer has been refunded.'
-            : 'Rejected. The member has been told why.'}
+            : 'Rejected and recorded. The member is not sent the decision yet.'}
         </p>
       ) : null}
 
@@ -124,7 +125,7 @@ export default async function RefundsPage({
                 <input type="hidden" name="refundRequestId" value={request.refundRequestId} />
 
                 <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Note — the member reads this, whichever button you press
+                  Note — recorded with the decision. The member does not see it yet
                   <input
                     name="note"
                     required

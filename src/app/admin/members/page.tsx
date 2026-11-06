@@ -70,7 +70,7 @@ export default async function MembersPage({
     const back = (message: string): never => redirect(query(`error=${encodeURIComponent(message)}`));
 
     if ((action === 'suspend' || action === 'disable') && !reason) {
-      back('A reason is required — it is recorded and the member is told.');
+      back('A reason is required. It is recorded with the decision; the member is not sent it yet.');
     }
 
     const outcome =
@@ -261,7 +261,7 @@ export default async function MembersPage({
                   name="reason"
                   rows={2}
                   className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
-                  placeholder="What happened, in the words the member will read."
+                  placeholder="What happened. Recorded with the decision; the member does not see it yet."
                 />
               </div>
 

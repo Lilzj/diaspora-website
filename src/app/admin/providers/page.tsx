@@ -149,7 +149,7 @@ export default async function ProvidersPage({
             : done === 'unfeature'
               ? 'Taken out of the carousel.'
               : done === 'suspend'
-                ? 'Suspended. The owner has been told why.'
+                ? 'Suspended and recorded. The owner is not notified yet.'
                 : 'Reinstated.'}
         </p>
       ) : null}
