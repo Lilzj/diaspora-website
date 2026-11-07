@@ -328,41 +328,78 @@ export async function reviewAppeal(
   });
 }
 
-// ── The cross-cutting triage queue ──────────────────────────────────────────
+// ── Moderation cases ────────────────────────────────────────────────────────
 
 /**
- * Trust's own moderation queue, across every kind of content on the platform.
+ * Trust's moderation cases: the one place staff decide on members' content.
  *
  * <p>
- * <b>Not the same queue as any of the per-vertical ones.</b> Housing, marketplace,
- * guides, jobs and community each have their own list of reports about their own
- * things. This is the platform-wide triage view: one item per piece of content
- * whatever it is, carrying a priority, a due time, an automated pre-screen and
- * the author's violation history — the things you need to decide what to look at
- * next rather than what to do about one report.
+ * <b>Since 7 Nov 2026 there is nowhere else.</b> Housing, marketplace, guides,
+ * jobs, events, providers and community each kept a route of their own for
+ * hiding, removing or resolving, and every one of them is gone: a report in any
+ * module reaches a case here, and a decision on the case is carried out by the
+ * module in the same transaction. The module queues that remain are views.
  * </p>
  *
  * <p>
- * It is gated on <code>trust:moderate</code>, which the console already held. The
- * narrower <code>trust:queue:manage</code> the platform also declares gates
- * nothing at all; the capability it names is reached through this.
+ * A decision carries an outcome, a reason code and a note of at least ten
+ * characters that the owner reads. A removal is a <b>proposal</b> until a second
+ * member of staff confirms it; an emergency hide and a case staff opened with no
+ * report are checked by a second member of staff too. The platform refuses the
+ * same person doing both halves, and the console shows its refusal as it is.
+ * </p>
+ *
+ * <p>
+ * Field names are <code>ModerationQueueItemResponse</code>'s, in the backend's
+ * <code>src/Diaspora.Modules.Trust/Contracts/V1/Responses/TrustResponses.cs</code>.
  * </p>
  */
 export interface AiReview {
+  /** Clean, Flagged. */
   status: string;
   /** snake_case labels — "spam", "hate_speech". */
-  categories?: string[];
-  score?: number | null;
+  flags: string[];
+  /** 0–1. */
+  confidence: number;
+  processedAt: string;
+}
+
+/** A report on a case: the reason and the words, never the reporter. */
+export interface CaseReport {
+  reasonCode: string;
+  /** The reason as the module's report form named it. */
+  moduleReason: string;
+  detail: string | null;
+  module: string;
+  filedAt: string;
+}
+
+export interface CaseDecision {
+  actionId: string;
+  /** Null when the platform acted — the automatic hide on many serious reports. */
+  moderatorId: string | null;
+  /** Decision, Proposal, Confirmation, Overruled or System. */
+  kind: string | null;
+  outcome: string | null;
+  reasonCode: string | null;
+  contentType: string;
+  contentId: string;
+  actionType: string;
+  /** The note. */
+  reason: string | null;
+  previousStatus: string;
+  newStatus: string;
+  createdAt: string;
 }
 
 export interface TriageItem {
   itemId: string;
-  /** Guide, CommunityUpdate, Comment, Listing, Profile, Organization. */
+  /** The older, coarse kind: Guide, CommunityUpdate, Comment, Listing, Profile, Organization. */
   contentType: string;
   contentId: string;
   title: string | null;
   authorId: string;
-  /** The author's reputation level, so a moderator can weigh the item. */
+  /** The author's reputation level, so a moderator can weigh the item. Null on a single case. */
   authorLevel: string | null;
   authorViolationCount: number;
   aiReview: AiReview | null;
@@ -374,46 +411,135 @@ export interface TriageItem {
   dueAt: string | null;
   isOverdue: boolean;
   createdAt: string;
+
+  // ── The case (7 Nov 2026) ──
+  /** The module's content type: job, housing-listing, guide, and so on. */
+  targetType: string | null;
+  area: string | null;
+  reasonCode: string | null;
+  /** The platform's own words for the reason, as the owner reads it. */
+  reasonLabel: string | null;
+  staffInitiated: boolean;
+  /** Why a member of staff opened it, in their words. */
+  openingNote: string | null;
+  /** What has been done to the content so far. Null until somebody decides. */
+  currentOutcome: string | null;
+  /** None, EmergencyHide, StaffInitiated or RemovalProposal. */
+  secondReview: string;
+  secondReviewDueAt: string | null;
+  /** Who must not do the second review. */
+  firstDeciderId: string | null;
+  proposedReasonCode: string | null;
+  proposedNote: string | null;
+  appealDeadline: string | null;
+  reviewRequestedAt: string | null;
+  hiddenAutomatically: boolean;
+  /** Whether a moderator may decide it now. */
+  awaitsDecision: boolean;
+  reports: CaseReport[];
+  decisions: CaseDecision[];
 }
 
 export const TRIAGE_PRIORITIES = ['Urgent', 'High', 'Normal', 'Low'] as const;
 
-/** `ModerationActionType`. Escalate is the one that does not decide anything. */
-export const TRIAGE_ACTIONS = [
-  { value: 'Approve', blurb: 'Leave it up. The reports are answered.' },
-  { value: 'Reject', blurb: 'The reports are upheld. It comes down.' },
-  { value: 'Hide', blurb: 'Out of view without deleting it.' },
-  { value: 'Suspend', blurb: 'Down, and barred from coming back.' },
-  { value: 'Restore', blurb: 'Put it back.' },
-  { value: 'Archive', blurb: 'Close the case and file it.' },
-  { value: 'Escalate', blurb: 'Not yours to decide. Send it up.' },
-] as const;
-
 export async function triageQueue(
-  filters: { overdueOnly?: boolean; minimumPriority?: string } = {}
+  filters: {
+    overdueOnly?: boolean;
+    minimumPriority?: string;
+    /** A module content type: job, housing-listing, guide… */
+    targetType?: string;
+    /** Only cases waiting for a second member of staff. */
+    awaitingSecondReview?: boolean;
+  } = {}
 ): Promise<ApiResult<PagedResult<TriageItem>>> {
   const query = new URLSearchParams({ pageSize: '50' });
   if (filters.overdueOnly) query.set('overdueOnly', 'true');
   if (filters.minimumPriority) query.set('minimumPriority', filters.minimumPriority);
+  if (filters.targetType) query.set('targetType', filters.targetType);
+  if (filters.awaitingSecondReview) query.set('awaitingSecondReview', 'true');
 
   return api<PagedResult<TriageItem>>(`/trust/moderation/queue?${query}`);
 }
 
-/** Takes a queue item, or releases it. */
+/** One case in full: its reports, without reporters, and every decision on it. */
+export async function moderationCase(itemId: string): Promise<ApiResult<TriageItem>> {
+  return api<TriageItem>(`/trust/moderation/cases/${encodeURIComponent(itemId)}`);
+}
+
+/**
+ * The latest case about a piece of content — open or closed. 404 when there has
+ * never been one.
+ */
+export async function findModerationCase(
+  contentType: string,
+  contentId: string
+): Promise<ApiResult<TriageItem>> {
+  const query = new URLSearchParams({ contentType, contentId });
+
+  return api<TriageItem>(`/trust/moderation/cases?${query}`);
+}
+
+/** The platform's refusal when a case is already open for the content. */
+export const CASE_ALREADY_OPEN = 'trust.case.already-open';
+
+/**
+ * Staff open a case with no report, because staff do find scams first. It changes
+ * nothing about the content: it lists the case, and a second member of staff
+ * checks it within seven days.
+ */
+export async function openModerationCase(input: {
+  contentType: string;
+  contentId: string;
+  reasonCode: string;
+  note: string;
+}): Promise<ApiResult<TriageItem>> {
+  return api<TriageItem>('/trust/moderation/cases', {
+    method: 'POST',
+    body: {
+      contentType: input.contentType,
+      contentId: input.contentId,
+      reasonCode: input.reasonCode,
+      note: input.note,
+    },
+  });
+}
+
+/** Takes a case, or releases it. The platform takes a decision only from whoever holds it. */
 export async function assignTriageItem(
   itemId: string,
   release = false
-): Promise<ApiResult<unknown>> {
-  return api(`/trust/moderation/queue/${itemId}/assign?release=${release}`, { method: 'POST' });
+): Promise<ApiResult<TriageItem>> {
+  return api<TriageItem>(`/trust/moderation/queue/${itemId}/assign?release=${release}`, {
+    method: 'POST',
+  });
 }
 
+/**
+ * Decides a case. <code>Remove</code> does not remove: it is recorded as a
+ * proposal, the content is hidden pending review meanwhile, and a second member
+ * of staff confirms it.
+ */
 export async function decideTriageItem(
   itemId: string,
-  action: string,
-  reason?: string
-): Promise<ApiResult<unknown>> {
-  return api(`/trust/moderation/queue/${itemId}/decision`, {
+  input: { outcome: string; reasonCode: string; note: string }
+): Promise<ApiResult<TriageItem>> {
+  return api<TriageItem>(`/trust/moderation/queue/${itemId}/decision`, {
     method: 'POST',
-    body: { action, reason: reason || null },
+    body: { outcome: input.outcome, reasonCode: input.reasonCode, note: input.note },
+  });
+}
+
+/**
+ * A second member of staff confirms or overrules the first one's decision: a
+ * proposed removal, an emergency hide, or a case staff opened. <code>instead</code>
+ * applies only to declining a removal — HidePendingReview, NoAction or Restore.
+ */
+export async function secondReviewTriageItem(
+  itemId: string,
+  input: { confirm: boolean; instead?: string; note: string }
+): Promise<ApiResult<TriageItem>> {
+  return api<TriageItem>(`/trust/moderation/queue/${itemId}/second-review`, {
+    method: 'POST',
+    body: { confirm: input.confirm, instead: input.instead || null, note: input.note },
   });
 }

@@ -1,16 +1,11 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+import { CaseLink } from '@/components/admin/CaseLink';
 import { Card, Chip, Empty, Failure, PageHeader, When } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
-import {
-  GUIDE_STATES,
-  addGuideNote,
-  guideQueue,
-  hideGuide,
-  unhideGuide,
-} from '@/lib/admin/listings';
-import { RequiredWhen } from '@/components/admin/RequiredWhen';
+import { GUIDE_STATES, addGuideNote, guideQueue } from '@/lib/admin/listings';
+import { holds } from '@/lib/admin/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,11 +15,16 @@ export const metadata = { title: 'Guides' };
  * Guides a moderator has to look at.
  *
  * <p>
- * The one queue here with no reporter and no reason attached: a guide is flagged
- * by the platform or hidden by a moderator, and what is waiting is a judgement
- * about the writing itself. Hiding demands a reason and lifting a hide does not,
- * which is the platform's asymmetry and worth keeping visible — friction belongs
- * on the restricting side of a decision.
+ * The one queue here with no reporter attached: a guide is flagged by the
+ * platform or hidden, and what is waiting is a judgement about the writing.
+ * <b>Since 7 Nov 2026 that judgement is made on the guide's Trust case</b> — the
+ * hide and unhide routes this page used are gone — with a reason code and a note
+ * the author reads, and a second member of staff for a removal.
+ * </p>
+ *
+ * <p>
+ * The moderation note stays here: it is append-only, records, and acts on
+ * nothing, so it is not a decision and needs no case.
  * </p>
  */
 export default async function GuidesModerationPage({
@@ -37,7 +37,7 @@ export default async function GuidesModerationPage({
     ? (state as string)
     : 'Flagged';
 
-  const { permitted } = await requirePermission('guidesModerate', '/admin/guides');
+  const { session, permitted } = await requirePermission('guidesModerate', '/admin/guides');
 
   if (!permitted) {
     return (
@@ -48,49 +48,37 @@ export default async function GuidesModerationPage({
     );
   }
 
+  const canCase = holds(session.permissions, 'trustModerate');
   const result = await guideQueue(active);
+  const from = `/admin/guides?state=${active}`;
 
-  async function decide(formData: FormData): Promise<void> {
+  async function note(formData: FormData): Promise<void> {
     'use server';
 
     const back = (message: string): never =>
-      redirect(`/admin/guides?error=${encodeURIComponent(message)}`);
+      redirect(`/admin/guides?state=${active}&error=${encodeURIComponent(message)}`);
 
     const guideId = String(formData.get('guideId') ?? '');
-    const intent = String(formData.get('intent') ?? '');
-    const reason = String(formData.get('reason') ?? '').trim();
+    const text = String(formData.get('note') ?? '').trim();
 
-    if (intent === 'hide' && !reason) {
-      back('Hiding takes a reason — an action nobody can explain later should not be possible.');
-    }
+    if (!text) back('An empty note records nothing.');
 
-    if (intent === 'note' && !reason) back('An empty note records nothing.');
+    const outcome = await addGuideNote(guideId, text);
 
-    const outcome =
-      intent === 'hide'
-        ? await hideGuide(guideId, reason)
-        : intent === 'unhide'
-          ? await unhideGuide(guideId)
-          : intent === 'note'
-            ? await addGuideNote(guideId, reason)
-            : null;
-
-    if (outcome === null) back('Choose what to do.');
-
-    if (!outcome!.ok) {
-      back(outcome!.message);
+    if (!outcome.ok) {
+      back(outcome.message);
       return;
     }
 
     revalidatePath('/admin/guides');
-    redirect(`/admin/guides?state=${active}&done=${intent}`);
+    redirect(`/admin/guides?state=${active}&done=note`);
   }
 
   return (
     <>
       <PageHeader
         title="Guides"
-        lead="What members have written to help each other settle, waiting on a moderator. Hiding is reversible and lifting one restores exactly what was there."
+        lead="What members have written to help each other settle, waiting on a moderator. Each guide is decided on its Trust case; a note here only adds to the trail."
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -118,9 +106,9 @@ export default async function GuidesModerationPage({
         </p>
       ) : null}
 
-      {done ? (
+      {done === 'note' ? (
         <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          {done === 'hide' ? 'Guide hidden.' : done === 'unhide' ? 'Guide restored.' : 'Note added.'}
+          Note added to the trail. Nothing about the guide changed.
         </p>
       ) : null}
 
@@ -167,57 +155,30 @@ export default async function GuidesModerationPage({
               </div>
 
               <form
-                action={decide}
-                className="flex flex-wrap items-end gap-3 border-t border-stone-100 bg-stone-50 px-5 py-4"
+                action={note}
+                className="flex flex-wrap items-end gap-3 border-t border-stone-100 bg-white px-5 py-3"
               >
                 <input type="hidden" name="guideId" value={guide.guideId} />
 
                 <label className="min-w-[18rem] flex-1 text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Reason or note — required to hide, not to lift
+                  Note — added to the trail, never shown to readers, changes nothing
                   <input
-                    name="reason"
+                    name="note"
+                    required
                     className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                    placeholder="What is wrong with it, in a sentence."
+                    placeholder="What you noticed, for the next moderator."
                   />
-                <RequiredWhen
-                  field="reason"
-                  button="intent"
-                  when={['hide', 'note']}
-                  hint="Hiding takes a reason, and a note with nothing in it records nothing."
-                />
                 </label>
 
-                <div className="flex flex-wrap gap-2">
-                  {guide.moderationState === 'Hidden' ? (
-                    <button
-                      type="submit"
-                      name="intent"
-                      value="unhide"
-                      className="rounded-lg bg-teal-500 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-teal-600"
-                    >
-                      Put it back
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      name="intent"
-                      value="hide"
-                      className="rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-stone-800"
-                    >
-                      Hide it
-                    </button>
-                  )}
-
-                  <button
-                    type="submit"
-                    name="intent"
-                    value="note"
-                    className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
-                  >
-                    Note only
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
+                >
+                  Add a note
+                </button>
               </form>
+
+              <CaseLink contentType="guide" contentId={guide.guideId} from={from} canModerate={canCase} />
             </Card>
           ))}
         </div>

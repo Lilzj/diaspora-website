@@ -1,16 +1,8 @@
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-
+import { CaseLink } from '@/components/admin/CaseLink';
 import { Card, Chip, Empty, Failure, PageHeader, When } from '@/components/admin/Shell';
+import { SUBJECT_TYPES, communityLifeReports, subjectCaseType } from '@/lib/admin/events';
 import { requirePermission } from '@/lib/admin/guard';
-import {
-  COMMUNITY_LIFE_ACTIONS,
-  COMMUNITY_LIFE_OUTCOMES,
-  SUBJECT_TYPES,
-  communityLifeReports,
-  resolveCommunityLifeReport,
-} from '@/lib/admin/events';
-import { RequiredWhen } from '@/components/admin/RequiredWhen';
+import { holds } from '@/lib/admin/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,23 +12,31 @@ export const metadata = { title: 'Events' };
  * Reports about events and the organizations behind them.
  *
  * <p>
- * The queue where the commonest complaint is not abuse. Four committee members
- * posting one festival is a duplicate, and the platform answers that by merging
- * into a surviving listing rather than taking anybody's event down — so the
- * duplicate outcome asks which one survives instead of asking for a punishment.
+ * <b>A view since 7 Nov 2026.</b> Closing a report — upheld, dismissed, or
+ * merged as a duplicate — and hiding, suspending or clearing the subject were
+ * one route of this module, and it is gone. An event or an organization is
+ * decided on its Trust case, which carries the decision out and closes these
+ * reports.
+ * </p>
+ *
+ * <p>
+ * A Trust case can hide, propose removing, restore or leave alone; it cannot
+ * merge. Four committee members posting one festival is still a duplicate rather
+ * than abuse, and the Duplicate reason says so, but the listing that survives is
+ * no longer named here.
  * </p>
  */
 export default async function EventsModerationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ subject?: string; error?: string; done?: string }>;
+  searchParams: Promise<{ subject?: string }>;
 }) {
-  const { subject, error, done } = await searchParams;
+  const { subject } = await searchParams;
   const active = SUBJECT_TYPES.includes(subject as (typeof SUBJECT_TYPES)[number])
     ? (subject as string)
     : undefined;
 
-  const { permitted } = await requirePermission('communityLifeModerate', '/admin/events');
+  const { session, permitted } = await requirePermission('communityLifeModerate', '/admin/events');
 
   if (!permitted) {
     return (
@@ -47,51 +47,15 @@ export default async function EventsModerationPage({
     );
   }
 
+  const canCase = holds(session.permissions, 'trustModerate');
   const result = await communityLifeReports(active);
-
-  async function resolve(formData: FormData): Promise<void> {
-    'use server';
-
-    const back = (message: string): never =>
-      redirect(`/admin/events?error=${encodeURIComponent(message)}`);
-
-    const reportId = String(formData.get('reportId') ?? '');
-    const outcome = String(formData.get('outcome') ?? '');
-    const note = String(formData.get('note') ?? '').trim();
-    const action = String(formData.get('action') ?? '').trim();
-    const mergedIntoSubjectId = String(formData.get('mergedIntoSubjectId') ?? '').trim();
-
-    if (!outcome) back('Choose an outcome.');
-    if (!note) back('A note is what the next moderator reads. Write one.');
-
-    // Upholding a duplicate merges, and a merge with nothing to merge into is a
-    // takedown wearing a gentler word.
-    if (outcome === 'Duplicate' && !mergedIntoSubjectId) {
-      back('A duplicate needs the identifier of the listing that survives.');
-    }
-
-    const answered = await resolveCommunityLifeReport({
-      reportId,
-      outcome,
-      note,
-      action,
-      mergedIntoSubjectId,
-    });
-
-    if (!answered.ok) {
-      back(answered.message);
-      return;
-    }
-
-    revalidatePath('/admin/events');
-    redirect(`/admin/events?done=${encodeURIComponent(outcome.toLowerCase())}`);
-  }
+  const from = active ? `/admin/events?subject=${active}` : '/admin/events';
 
   return (
     <>
       <PageHeader
         title="Events"
-        lead="Reports about events and organizations. Open and under review, oldest first."
+        lead="Reports about events and organizations, open and under review. Each is decided on its Trust case."
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -120,21 +84,6 @@ export default async function EventsModerationPage({
         ))}
       </div>
 
-      {error ? (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl border border-coral-300 bg-coral-50 px-4 py-3 text-sm font-medium text-coral-700"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {done ? (
-        <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          Recorded: {done}.
-        </p>
-      ) : null}
-
       {!result.ok ? (
         <Failure message={result.message} status={result.status} />
       ) : result.data.items.length === 0 ? (
@@ -161,80 +110,21 @@ export default async function EventsModerationPage({
                 ) : null}
               </div>
 
-              <form
-                action={resolve}
-                className="space-y-3 border-t border-stone-100 bg-stone-50 px-5 py-4"
-              >
-                <input type="hidden" name="reportId" value={report.reportId} />
-
-                <div className="flex flex-wrap gap-3">
-                  <label className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                    Outcome
-                    <select
-                      name="outcome"
-                      required
-                      defaultValue=""
-                      className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                    >
-                      <option value="" disabled>
-                        Choose…
-                      </option>
-                      {COMMUNITY_LIFE_OUTCOMES.map((entry) => (
-                        <option key={entry.value} value={entry.value} title={entry.blurb}>
-                          {entry.value} — {entry.blurb}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                    And the {report.subjectType.toLowerCase()} itself
-                    <select
-                      name="action"
-                      defaultValue=""
-                      className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                    >
-                      {COMMUNITY_LIFE_ACTIONS.map((entry) => (
-                        <option key={entry.value} value={entry.value} title={entry.blurb}>
-                          {entry.value || 'Leave it alone'} — {entry.blurb}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+              {report.resolvedAt ? (
+                <div className="px-5 py-4">
+                  <p className="text-sm text-stone-700">
+                    Closed <When iso={report.resolvedAt} />
+                    {report.resolutionNote ? `: ${report.resolutionNote}` : '.'}
+                  </p>
                 </div>
-
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Note
-                  <input
-                    name="note"
-                    required
-                    className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                    placeholder="What you found, in a sentence."
-                  />
-                </label>
-
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Survives the merge — for a duplicate only
-                  <input
-                    name="mergedIntoSubjectId"
-                    className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs font-medium normal-case tracking-normal text-stone-800"
-                    placeholder="The identifier of the listing everybody keeps."
-                  />
-                <RequiredWhen
-                  field="mergedIntoSubjectId"
-                  watch="outcome"
-                  when={['Duplicate']}
-                  hint="A duplicate needs the identifier of the listing that survives."
+              ) : (
+                <CaseLink
+                  contentType={subjectCaseType(report.subjectType)}
+                  contentId={report.subjectId}
+                  from={from}
+                  canModerate={canCase}
                 />
-                </label>
-
-                <button
-                  type="submit"
-                  className="rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-stone-800"
-                >
-                  Record
-                </button>
-              </form>
+              )}
             </Card>
           ))}
         </div>

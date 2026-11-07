@@ -3,11 +3,12 @@ import 'server-only';
 import { api, type ApiResult } from './api';
 
 /**
- * Community reports and the decisions that answer them.
+ * Community reports, as a view.
  *
  * <p>
  * The queue is grouped by the content reported rather than by report, because
- * five people reporting one post is one decision to make, not five.
+ * five people reporting one post is one decision to make, not five. The decision
+ * itself is made on the content's Trust case.
  * </p>
  */
 
@@ -58,22 +59,6 @@ export interface CursorPage<T> {
   hasMore?: boolean;
 }
 
-/**
- * `ModerationActionType`. The platform reads an action it does not recognise as
- * an escalation rather than as a removal, so a typo here cannot delete anything.
- */
-export const MODERATION_ACTIONS = ['Approve', 'Reject', 'Hide', 'Archive', 'Pin', 'Unpin'] as const;
-
-/** What each action does, in the words a moderator would use. */
-export const ACTION_BLURBS: Record<string, string> = {
-  Approve: 'Leave it up. The reports are answered and the content stays.',
-  Reject: 'The reports are upheld. The content comes down.',
-  Hide: 'Take it out of view without deleting it.',
-  Archive: 'Close the case and file it.',
-  Pin: 'Hold it at the top of its feed.',
-  Unpin: 'Release it from the top of its feed.',
-};
-
 export async function moderationQueue(filters: {
   contentType?: string;
   reason?: string;
@@ -102,24 +87,9 @@ export async function reportReasons(): Promise<ApiResult<ReportReason[]>> {
   return api<ReportReason[]>('/community/reports/reasons', { revalidate: 300 });
 }
 
-export async function decide(input: {
-  contentType: string;
-  contentId: string;
-  action: string;
-  reason?: string;
-  reportId?: string;
-}): Promise<ApiResult<unknown>> {
-  return api('/community/moderation/decisions', {
-    method: 'POST',
-    body: {
-      contentType: input.contentType,
-      contentId: input.contentId,
-      action: input.action,
-      reason: input.reason || null,
-      reportId: input.reportId || null,
-    },
-  });
-}
+// `POST /community/moderation/decisions` is gone (7 Nov 2026). It let staff act on
+// any module's content with the report and the reason optional, and no notice or
+// appeal. Every report here reaches a Trust case, and staff decide there.
 
 /** Every decision ever made about one piece of content. */
 export async function moderationHistory(

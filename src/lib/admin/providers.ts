@@ -6,9 +6,9 @@ import { api, type ApiResult } from './api';
  * Businesses members are sent to, and the two decisions staff make about them.
  *
  * <p>
- * Suspending is a judgement about conduct. Featuring is editorial and earns
- * nothing: no rating, no completeness score and no payment puts a provider in
- * the carousel — somebody chose it.
+ * Suspending is a judgement about conduct, made on the provider's Trust case.
+ * Featuring is editorial and earns nothing: no rating, no completeness score and
+ * no payment puts a provider in the carousel — somebody chose it.
  * </p>
  */
 
@@ -56,29 +56,11 @@ export async function featuredProviders(): Promise<ApiResult<ProviderPage>> {
   return api<ProviderPage>('/providers/featured?limit=25');
 }
 
-/**
- * Suspends or reinstates a provider through the staff moderation route.
- *
- * <p>
- * <b>Since 7 November 2026 staff never use the owner's status route.</b> The
- * console used to suspend through <code>PUT /providers/{id}/status</code>, the
- * same route the business itself uses, and the backend let staff through it.
- * That shortcut is closed: the owner's route now refuses staff, and staff act
- * through <code>POST /providers/moderation/{id}</code>, where a reason is
- * required both ways. A suspension's reason is stored on the provider and its
- * team sees it.
- * </p>
- */
-export async function moderateProvider(
-  providerId: string,
-  action: 'Suspend' | 'Reinstate',
-  reason: string
-): Promise<ApiResult<unknown>> {
-  return api(`/providers/moderation/${providerId}`, {
-    method: 'POST',
-    body: { action, reason },
-  });
-}
+// Suspending and reinstating a provider: neither the owner's status route nor the
+// staff route `POST /providers/moderation/{id}` is open to staff any more (7 Nov
+// 2026). A provider is decided on its Trust case (content type `provider`): a hide
+// pending review or a confirmed removal suspends it, a restore reinstates it, and
+// the note is the reason its team is shown.
 
 /**
  * Puts a provider into the featured carousel, or takes it out.

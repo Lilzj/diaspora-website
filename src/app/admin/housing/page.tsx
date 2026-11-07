@@ -1,14 +1,8 @@
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-
+import { CaseLink } from '@/components/admin/CaseLink';
 import { Card, Chip, Empty, Failure, PageHeader, When } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
-import {
-  HOUSING_ACTIONS,
-  housingReports,
-  moderateHousingListing,
-  resolveHousingReport,
-} from '@/lib/admin/listings';
+import { housingReports } from '@/lib/admin/listings';
+import { holds } from '@/lib/admin/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,9 +13,10 @@ export const metadata = { title: 'Homes' };
  *
  * <p>
  * The queue that most often contains a scam, which is why the platform sorts
- * those to the front and why upholding a report and taking the listing down are
- * two decisions here rather than one: a report can be right about a detail that
- * does not warrant removing somebody's home listing.
+ * those to the front. <b>It is a view since 7 Nov 2026:</b> resolving a report
+ * and hiding, suspending, clearing or archiving a listing were this module's own
+ * routes and are gone. A listing is decided on its Trust case, which carries the
+ * decision out and closes these reports.
  * </p>
  *
  * <p>
@@ -33,11 +28,11 @@ export const metadata = { title: 'Homes' };
 export default async function HousingModerationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ all?: string; error?: string; done?: string }>;
+  searchParams: Promise<{ all?: string }>;
 }) {
-  const { all, error, done } = await searchParams;
+  const { all } = await searchParams;
   const openOnly = all !== '1';
-  const { permitted } = await requirePermission('housingModerate', '/admin/housing');
+  const { session, permitted } = await requirePermission('housingModerate', '/admin/housing');
 
   if (!permitted) {
     return (
@@ -48,62 +43,15 @@ export default async function HousingModerationPage({
     );
   }
 
+  const canCase = holds(session.permissions, 'trustModerate');
   const result = await housingReports({ openOnly });
-
-  async function resolve(formData: FormData): Promise<void> {
-    'use server';
-
-    const back = (message: string): never =>
-      redirect(`/admin/housing?error=${encodeURIComponent(message)}`);
-
-    const reportId = String(formData.get('reportId') ?? '');
-    const upheld = String(formData.get('upheld') ?? '') === 'yes';
-    const resolution = String(formData.get('resolution') ?? '').trim();
-    const hideListing = formData.get('hideListing') === 'on';
-
-    if (!resolution) back('A resolution is what the next moderator reads. Write one.');
-
-    const outcome = await resolveHousingReport(reportId, upheld, resolution, upheld && hideListing);
-
-    if (!outcome.ok) {
-      back(outcome.message);
-      return;
-    }
-
-    revalidatePath('/admin/housing');
-    redirect(`/admin/housing?done=${upheld ? 'upheld' : 'dismissed'}`);
-  }
-
-  async function act(formData: FormData): Promise<void> {
-    'use server';
-
-    const back = (message: string): never =>
-      redirect(`/admin/housing?error=${encodeURIComponent(message)}`);
-
-    const listingId = String(formData.get('listingId') ?? '');
-    const action = String(formData.get('action') ?? '');
-    const reason = String(formData.get('reason') ?? '').trim();
-
-    if (!action) back('Choose what to do with the listing.');
-    // Every action needs a reason, a clear included (7 Nov 2026). The backend refuses one without.
-    if (!reason) back('Every action needs a reason, a clear included. It is kept with the decision.');
-
-    const outcome = await moderateHousingListing(listingId, action, reason);
-
-    if (!outcome.ok) {
-      back(outcome.message);
-      return;
-    }
-
-    revalidatePath('/admin/housing');
-    redirect(`/admin/housing?done=${encodeURIComponent(action.toLowerCase())}`);
-  }
+  const from = openOnly ? '/admin/housing' : '/admin/housing?all=1';
 
   return (
     <>
       <PageHeader
         title="Homes"
-        lead="Reports about rental listings, scams first. Upholding a report and taking the listing down are separate decisions."
+        lead="Reports about rental listings, scams first. Each listing is decided on its Trust case, which closes these reports."
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -128,21 +76,6 @@ export default async function HousingModerationPage({
           Everything, decided or not
         </a>
       </div>
-
-      {error ? (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl border border-coral-300 bg-coral-50 px-4 py-3 text-sm font-medium text-coral-700"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {done ? (
-        <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          Recorded: {done}.
-        </p>
-      ) : null}
 
       {!result.ok ? (
         <Failure message={result.message} status={result.status} />
@@ -190,89 +123,12 @@ export default async function HousingModerationPage({
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-stone-100 border-t border-stone-100 bg-stone-50">
-                  <form action={resolve} className="space-y-3 px-5 py-4">
-                    <input type="hidden" name="reportId" value={report.id} />
-
-                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Resolution — kept on the trail, not sent to anybody
-                      <input
-                        name="resolution"
-                        required
-                        className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                        placeholder="What you found, in a sentence."
-                      />
-                    </label>
-
-                    <label className="flex items-center gap-2 text-sm text-stone-700">
-                      <input
-                        type="checkbox"
-                        name="hideListing"
-                        className="h-4 w-4 rounded border-stone-300"
-                      />
-                      Also take the listing down (upholding only)
-                    </label>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="submit"
-                        name="upheld"
-                        value="yes"
-                        className="rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-stone-800"
-                      >
-                        Uphold
-                      </button>
-                      <button
-                        type="submit"
-                        name="upheld"
-                        value="no"
-                        className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
-                      >
-                        Dismiss — and clear any flag
-                      </button>
-                    </div>
-                  </form>
-
-                  <form action={act} className="flex flex-wrap items-end gap-3 px-5 py-4">
-                    <input type="hidden" name="listingId" value={report.listingId} />
-
-                    <label className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Act on the listing
-                      <select
-                        name="action"
-                        required
-                        defaultValue=""
-                        className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                      >
-                        <option value="" disabled>
-                          Choose…
-                        </option>
-                        {HOUSING_ACTIONS.map((entry) => (
-                          <option key={entry.value} value={entry.value} title={entry.blurb}>
-                            {entry.value} — {entry.blurb}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="min-w-[16rem] flex-1 text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Reason
-                      <input
-                        name="reason"
-                        className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                        placeholder="Required for every action, kept with the decision."
-                        required
-                      />
-                    </label>
-
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
-                    >
-                      Apply
-                    </button>
-                  </form>
-                </div>
+                <CaseLink
+                  contentType="housing-listing"
+                  contentId={report.listingId}
+                  from={from}
+                  canModerate={canCase}
+                />
               )}
             </Card>
           ))}

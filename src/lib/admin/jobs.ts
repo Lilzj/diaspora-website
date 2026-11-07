@@ -70,50 +70,6 @@ export async function jobReports(
   return api<JobReport[]>(`/jobs/moderation/reports?${query}`);
 }
 
-/**
- * Closes a report — <b>and every other open report about the same advert</b>.
- *
- * <p>
- * Dismissing clears the flag the reports raised, so an advert looked at and found
- * to be nothing goes back into discovery instead of carrying a mark that quietly
- * penalises the employer.
- * </p>
- */
-export async function resolveJobReport(
-  reportId: string,
-  upheld: boolean,
-  resolution?: string,
-  hidePosting = false
-): Promise<ApiResult<unknown>> {
-  return api(`/jobs/moderation/reports/${reportId}/resolve`, {
-    method: 'POST',
-    body: { upheld, resolution: resolution || null, hidePosting },
-  });
-}
-
-/**
- * The verbs the posting aggregate exposes.
- *
- * <p>
- * Verbs, not states — unlike community life, which takes the state a subject ends
- * in. The two modules disagree and the console keeps them apart rather than
- * guessing, because a word the platform cannot read is refused.
- * </p>
- */
-export const JOB_MODERATION_ACTIONS = [
-  { value: 'Hide', blurb: 'Off every public surface, reversibly.' },
-  { value: 'Unhide', blurb: 'Put it back exactly as it was.' },
-  { value: 'Flag', blurb: 'Into the queue without taking it down.' },
-  { value: 'Note', blurb: 'Adds to the trail and changes nothing.' },
-] as const;
-
-export async function moderateJobPosting(
-  postingId: string,
-  action: string,
-  reason?: string
-): Promise<ApiResult<unknown>> {
-  return api(`/jobs/moderation/postings/${postingId}`, {
-    method: 'POST',
-    body: { action, reason: reason || null },
-  });
-}
+// Resolving a report and hiding, unhiding or flagging an advert were routes of
+// this module until 7 Nov 2026. An advert is now decided only on its Trust case
+// (content type `job`), which carries the decision out and closes these reports.

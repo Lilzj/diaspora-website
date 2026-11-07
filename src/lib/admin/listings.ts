@@ -3,21 +3,22 @@ import 'server-only';
 import { api, type ApiResult } from './api';
 
 /**
- * Reports about homes, marketplace listings and guides.
+ * Reports about homes, marketplace listings and guides — as views.
  *
  * <p>
  * Three modules with the same job and three different contracts, kept apart here
  * rather than flattened into a shape none of them would recognise. Housing
- * resolves with <code>upheld</code> and answers with a plain list; marketplace
- * resolves with an <code>outcome</code> word and pages by cursor; guides has no
- * reports at all, only a state a moderator moves.
+ * answers with a plain list; marketplace pages by cursor; guides has no reports
+ * at all, only a state.
  * </p>
  *
  * <p>
- * Every string the platform parses — an action, an outcome, a state — is written
- * here as the platform spells it, taken from its own switch statements. A word it
- * does not recognise is refused rather than guessed at, so a wrong one here is a
- * moderator staring at a refusal they cannot act on.
+ * <b>None of them is decided here any more (7 Nov 2026).</b> Resolving a report,
+ * hiding, suspending, clearing or restoring a listing, and hiding or lifting a
+ * guide were each a route of the module's own; all are gone. Staff decide on the
+ * content's Trust case (<code>trust.ts</code>), and the module carries the
+ * decision out and closes these reports. What remains here is reading, and the
+ * guide's append-only note, which records and acts on nothing.
  * </p>
  */
 
@@ -72,49 +73,6 @@ export async function housingReports(
   return api<HousingReport[]>(`/housing/moderation/reports?${query}`);
 }
 
-/**
- * Closes a housing report.
- *
- * <p>
- * <code>hideListing</code> is a decision apart from <code>upheld</code>, and the
- * platform keeps them apart: a report can be well founded about a detail that
- * does not warrant taking somebody's home listing down. Dismissing clears an
- * automatic flag, so a listing flagged by the threshold and found to be nothing
- * goes back into discovery instead of being quietly penalised.
- * </p>
- */
-export async function resolveHousingReport(
-  reportId: string,
-  upheld: boolean,
-  resolution?: string,
-  hideListing = false
-): Promise<ApiResult<unknown>> {
-  return api(`/housing/moderation/reports/${reportId}/resolve`, {
-    method: 'POST',
-    body: { upheld, resolution: resolution || null, hideListing },
-  });
-}
-
-/** The housing handler's own switch, in its own words. */
-export const HOUSING_ACTIONS = [
-  { value: 'Hide', blurb: 'Out of view while it is looked at.' },
-  { value: 'Suspend', blurb: 'Looked at, and it stays down.' },
-  { value: 'Clear', blurb: 'Nothing wrong with it. Back into discovery.' },
-  { value: 'Archive', blurb: 'Closed and filed.' },
-  { value: 'Note', blurb: 'Adds to the trail and changes nothing.' },
-] as const;
-
-export async function moderateHousingListing(
-  listingId: string,
-  action: string,
-  reason?: string
-): Promise<ApiResult<unknown>> {
-  return api(`/housing/moderation/listings/${listingId}`, {
-    method: 'POST',
-    body: { action, reason: reason || null },
-  });
-}
-
 // ── Marketplace ─────────────────────────────────────────────────────────────
 
 export interface ListingReport {
@@ -144,62 +102,6 @@ export async function marketplaceReports(
   return api<CursorPagedResult<ListingReport>>(`/marketplace/moderation/queue?${query}`);
 }
 
-/**
- * The only two outcomes the platform accepts.
- *
- * <p>
- * Anything else is refused outright rather than read as a dismissal, which is why
- * these are quoted from the handler instead of invented to read nicely.
- * </p>
- */
-export const MARKETPLACE_OUTCOMES = [
-  { value: 'Actioned', blurb: 'Upheld. Something was done to the listing.' },
-  { value: 'Dismissed', blurb: 'Looked at and found to be nothing. Clears an automatic flag.' },
-] as const;
-
-/**
- * Closes a marketplace report — <b>and every other open report on that listing</b>.
- *
- * <p>
- * The platform resolves the siblings deliberately: a moderator looks at a
- * listing, not at a report, and closing one of five would put the same listing
- * back at the top of the queue four more times. The page says so above the
- * buttons, because a moderator who does not know it will double-count their own
- * work.
- * </p>
- */
-export async function resolveMarketplaceReport(
-  reportId: string,
-  outcome: string,
-  resolution?: string
-): Promise<ApiResult<unknown>> {
-  return api(`/marketplace/moderation/reports/${reportId}`, {
-    method: 'POST',
-    body: { outcome, resolution: resolution || null },
-  });
-}
-
-/** The marketplace switch. Hide is "we are looking"; Suspend is "we looked". */
-export const MARKETPLACE_ACTIONS = [
-  { value: 'Flag', blurb: 'Marks it for a moderator without taking it down.' },
-  { value: 'Hide', blurb: 'Out of view while it is looked at.' },
-  { value: 'Suspend', blurb: 'Looked at, and it stays down. The seller is told.' },
-  { value: 'Restore', blurb: 'Puts it back. The one action that needs no reason.' },
-  { value: 'Note', blurb: 'Adds to the trail and changes nothing.' },
-] as const;
-
-/** Acts on the listing itself, which is a separate decision from closing the report. */
-export async function moderateMarketplaceListing(
-  listingId: string,
-  action: string,
-  reason?: string
-): Promise<ApiResult<unknown>> {
-  return api(`/marketplace/moderation/listings/${listingId}`, {
-    method: 'POST',
-    body: { action, reason: reason || null },
-  });
-}
-
 // ── Guides ──────────────────────────────────────────────────────────────────
 
 export interface GuideQueueItem {
@@ -225,23 +127,6 @@ export async function guideQueue(
   if (moderationState) query.set('moderationState', moderationState);
 
   return api<CursorPagedResult<GuideQueueItem>>(`/guides/moderation/queue?${query}`);
-}
-
-/**
- * Takes a guide off every public surface, reversibly.
- *
- * <p>
- * The platform requires a reason to hide and none to lift, and the asymmetry is
- * on purpose: friction belongs on the restricting side of a decision, never on
- * the side that undoes it.
- * </p>
- */
-export async function hideGuide(guideId: string, reason: string): Promise<ApiResult<unknown>> {
-  return api(`/guides/${guideId}/hide`, { method: 'POST', body: { reason } });
-}
-
-export async function unhideGuide(guideId: string): Promise<ApiResult<unknown>> {
-  return api(`/guides/${guideId}/unhide`, { method: 'POST' });
 }
 
 /** Append-only. A trail that can be tidied records what somebody later wished. */

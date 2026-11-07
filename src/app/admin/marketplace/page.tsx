@@ -1,16 +1,8 @@
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-
+import { CaseLink } from '@/components/admin/CaseLink';
 import { Card, Chip, Empty, Failure, PageHeader, When } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
-import {
-  MARKETPLACE_ACTIONS,
-  MARKETPLACE_OUTCOMES,
-  MARKETPLACE_STATUSES,
-  marketplaceReports,
-  moderateMarketplaceListing,
-  resolveMarketplaceReport,
-} from '@/lib/admin/listings';
+import { MARKETPLACE_STATUSES, marketplaceReports } from '@/lib/admin/listings';
+import { holds } from '@/lib/admin/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,23 +12,25 @@ export const metadata = { title: 'Marketplace' };
  * Reports about things members are selling.
  *
  * <p>
- * Closing one report here closes every open report on the same listing. That is
- * the platform's behaviour and not a shortcut taken by this page — a moderator
- * looks at a listing, not at a report — but it is invisible unless somebody says
- * so, and a moderator who does not know it will work the same listing five times.
+ * <b>A view since 7 Nov 2026.</b> Closing a report and flagging, hiding,
+ * suspending or restoring a listing were this module's own routes and are gone.
+ * A listing is decided on its Trust case, which carries the decision out and
+ * closes every open report on it — a moderator looks at a listing, not at a
+ * report, and the page says so because one who does not know will work the
+ * same listing five times.
  * </p>
  */
 export default async function MarketplaceModerationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; error?: string; done?: string }>;
+  searchParams: Promise<{ status?: string }>;
 }) {
-  const { status, error, done } = await searchParams;
+  const { status } = await searchParams;
   const active = MARKETPLACE_STATUSES.includes(status as (typeof MARKETPLACE_STATUSES)[number])
     ? (status as string)
     : 'Open';
 
-  const { permitted } = await requirePermission('marketplaceModerate', '/admin/marketplace');
+  const { session, permitted } = await requirePermission('marketplaceModerate', '/admin/marketplace');
 
   if (!permitted) {
     return (
@@ -47,65 +41,15 @@ export default async function MarketplaceModerationPage({
     );
   }
 
+  const canCase = holds(session.permissions, 'trustModerate');
   const result = await marketplaceReports(active);
-
-  async function resolve(formData: FormData): Promise<void> {
-    'use server';
-
-    const back = (message: string): never =>
-      redirect(`/admin/marketplace?error=${encodeURIComponent(message)}`);
-
-    const reportId = String(formData.get('reportId') ?? '');
-    const outcome = String(formData.get('outcome') ?? '');
-    const resolution = String(formData.get('resolution') ?? '').trim();
-
-    if (!outcome) back('Choose an outcome.');
-    if (!resolution) back('A resolution is what the next moderator reads. Write one.');
-
-    const answered = await resolveMarketplaceReport(reportId, outcome, resolution);
-
-    if (!answered.ok) {
-      back(answered.message);
-      return;
-    }
-
-    revalidatePath('/admin/marketplace');
-    redirect(`/admin/marketplace?done=${encodeURIComponent(outcome.toLowerCase())}`);
-  }
-
-  async function act(formData: FormData): Promise<void> {
-    'use server';
-
-    const back = (message: string): never =>
-      redirect(`/admin/marketplace?error=${encodeURIComponent(message)}`);
-
-    const listingId = String(formData.get('listingId') ?? '');
-    const action = String(formData.get('action') ?? '');
-    const reason = String(formData.get('reason') ?? '').trim();
-
-    if (!action) back('Choose what to do with the listing.');
-
-    // The platform requires a reason for everything but a restore, and the seller
-    // is told which of hide and suspend happened to them.
-    // Every action needs a reason, a restore included (7 Nov 2026). The backend refuses one without.
-    if (!reason) back('Every action needs a reason, a restore included. It is kept with the decision.');
-
-    const applied = await moderateMarketplaceListing(listingId, action, reason);
-
-    if (!applied.ok) {
-      back(applied.message);
-      return;
-    }
-
-    revalidatePath('/admin/marketplace');
-    redirect(`/admin/marketplace?done=${encodeURIComponent(action.toLowerCase())}`);
-  }
+  const from = `/admin/marketplace?status=${active}`;
 
   return (
     <>
       <PageHeader
         title="Marketplace"
-        lead="Reports about listings. A decision closes every open report on the same listing, not just this one."
+        lead="Reports about listings. Each listing is decided on its Trust case, and the decision closes every open report on it."
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -123,21 +67,6 @@ export default async function MarketplaceModerationPage({
           </a>
         ))}
       </div>
-
-      {error ? (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl border border-coral-300 bg-coral-50 px-4 py-3 text-sm font-medium text-coral-700"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {done ? (
-        <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          Recorded: {done}.
-        </p>
-      ) : null}
 
       {!result.ok ? (
         <Failure message={result.message} status={result.status} />
@@ -184,80 +113,12 @@ export default async function MarketplaceModerationPage({
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-stone-100 border-t border-stone-100 bg-stone-50">
-                  <form action={act} className="flex flex-wrap items-end gap-3 px-5 py-4">
-                    <input type="hidden" name="listingId" value={report.listingId} />
-
-                    <label className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                      First, the listing
-                      <select
-                        name="action"
-                        required
-                        defaultValue=""
-                        className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                      >
-                        <option value="" disabled>
-                          Choose…
-                        </option>
-                        {MARKETPLACE_ACTIONS.map((entry) => (
-                          <option key={entry.value} value={entry.value} title={entry.blurb}>
-                            {entry.value} — {entry.blurb}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="min-w-[16rem] flex-1 text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Reason
-                      <input
-                        name="reason"
-                        className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                        placeholder="Required for every action, kept with the decision."
-                        required
-                      />
-                    </label>
-
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
-                    >
-                      Apply
-                    </button>
-                  </form>
-
-                  <form action={resolve} className="space-y-3 px-5 py-4">
-                    <input type="hidden" name="reportId" value={report.reportId} />
-
-                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                      Then close the report — kept on the trail, never sent verbatim
-                      <input
-                        name="resolution"
-                        required
-                        className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                        placeholder="What you found, in a sentence."
-                      />
-                    </label>
-
-                    <div className="flex flex-wrap gap-2">
-                      {MARKETPLACE_OUTCOMES.map((entry) => (
-                        <button
-                          key={entry.value}
-                          type="submit"
-                          name="outcome"
-                          value={entry.value}
-                          title={entry.blurb}
-                          className={
-                            entry.value === 'Actioned'
-                              ? 'rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-stone-800'
-                              : 'rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:bg-stone-100'
-                          }
-                        >
-                          {entry.value}
-                        </button>
-                      ))}
-                    </div>
-                  </form>
-                </div>
+                <CaseLink
+                  contentType="marketplace-listing"
+                  contentId={report.listingId}
+                  from={from}
+                  canModerate={canCase}
+                />
               )}
             </Card>
           ))}
