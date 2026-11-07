@@ -35,7 +35,12 @@ export interface ProblemDetails {
  * </p>
  */
 export type ApiResult<T> =
-  | { ok: true; data: T }
+  /**
+   * `status` is the success code the platform answered with. Most callers never
+   * read it; it matters where one route answers two ways — `202` is a proposal a
+   * second member of staff must confirm, `200` is a change that happened.
+   */
+  | { ok: true; data: T; status?: number }
   | { ok: false; status: number; code?: string; message: string };
 
 function messageFor(status: number, problem: ProblemDetails | null): string {
@@ -159,12 +164,12 @@ export async function api<T>(path: string, options: CallOptions = {}): Promise<A
   }
 
   if (response.status === 204) {
-    return { ok: true, data: undefined as T };
+    return { ok: true, data: undefined as T, status: 204 };
   }
 
   try {
     const body = (await response.json()) as Envelope<T>;
-    return { ok: true, data: body.data };
+    return { ok: true, data: body.data, status: response.status };
   } catch {
     return { ok: false, status: response.status, message: 'The platform sent something unreadable.' };
   }

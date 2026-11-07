@@ -1,14 +1,18 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { RequiredWhen } from '@/components/admin/RequiredWhen';
 import { Card, Chip, Failure, PageHeader, When } from '@/components/admin/Shell';
+import { PROPOSAL_KINDS, accountActions, type AccountActionProposal } from '@/lib/admin/account-actions';
 import { requireStaff } from '@/lib/admin/guard';
-import { holds } from '@/lib/admin/permissions';
 import {
   ROLES,
+  ROLES_NEEDING_SECOND_STAFF,
   assignRole,
   disableMember,
   findMember,
   memberHistory,
+  reactivateMember,
   reinstateMember,
   revokeMemberSessions,
   republishPhoneVerification,
@@ -16,6 +20,8 @@ import {
   type AdminMember,
   type SecurityEvent,
 } from '@/lib/admin/members';
+import { MINIMUM_NOTE_LENGTH, MODERATION_REASONS, isReasonCode } from '@/lib/admin/moderation-reasons';
+import { holds } from '@/lib/admin/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +35,14 @@ export const metadata = { title: 'Members' };
  * staff arrive holding a handle somebody gave them. Listing the whole membership
  * is a different capability with different consequences, and it should be asked
  * for deliberately rather than turn up as a side effect of this page.
+ * </p>
+ *
+ * <p>
+ * <b>Suspending, closing, reopening and granting Admin or SuperAdmin are
+ * proposals since 7 Nov 2026.</b> The platform answers with a proposal, and the
+ * account changes only when a second member of staff confirms it on
+ * <code>/admin/account-actions</code>. This page says "proposed" and never that
+ * the action happened.
  * </p>
  */
 export default async function MembersPage({
@@ -54,6 +68,7 @@ export default async function MembersPage({
   const member = found?.ok ? found.data : null;
 
   const history = member && can.history ? await memberHistory(member.id, 25) : null;
+  const pending = member && can.read ? await accountActions({ userId: member.id, status: 'Pending' }) : null;
 
   async function act(formData: FormData): Promise<void> {
     'use server';
@@ -61,6 +76,7 @@ export default async function MembersPage({
     const userId = String(formData.get('userId') ?? '');
     const action = String(formData.get('action') ?? '');
     const reason = String(formData.get('reason') ?? '').trim();
+    const reasonCode = String(formData.get('reasonCode') ?? '');
     const until = String(formData.get('suspendedUntil') ?? '').trim();
     const role = String(formData.get('role') ?? '');
     const lookup = String(formData.get('term') ?? '');
@@ -69,24 +85,38 @@ export default async function MembersPage({
       `/admin/members?term=${encodeURIComponent(lookup)}&${extra}`;
     const back = (message: string): never => redirect(query(`error=${encodeURIComponent(message)}`));
 
-    if ((action === 'suspend' || action === 'disable') && !reason) {
-      back('A reason is required. It is recorded with the decision; the member is not sent it yet.');
+    const proposes = action === 'suspend' || action === 'disable' || action === 'reactivate';
+
+    // Every action on an account needs a reason since 7 Nov 2026, and the
+    // three that are proposals need a reason code and at least ten characters (StaffReasonRules).
+    if (action !== 'republish-phone' && !reason) {
+      back('A reason is required. It is recorded with the action.');
+    }
+
+    if (proposes && !isReasonCode(reasonCode)) {
+      back('Choose the reason code. The member is told its wording.');
+    }
+
+    if (proposes && reason.length < MINIMUM_NOTE_LENGTH) {
+      back(`The reason needs at least ${MINIMUM_NOTE_LENGTH} characters. The member reads it.`);
     }
 
     const outcome =
       action === 'suspend'
-        ? await suspendMember(userId, reason, until ? new Date(until).toISOString() : undefined)
+        ? await suspendMember(userId, reasonCode, reason, until ? new Date(until).toISOString() : undefined)
         : action === 'reinstate'
-          ? await reinstateMember(userId, reason || undefined)
+          ? await reinstateMember(userId, reason)
           : action === 'disable'
-            ? await disableMember(userId, reason)
-            : action === 'revoke'
-              ? await revokeMemberSessions(userId, reason || undefined)
-              : action === 'role'
-                ? await assignRole(userId, role, reason || undefined)
-                : action === 'republish-phone'
-                  ? await republishPhoneVerification(userId)
-                  : null;
+            ? await disableMember(userId, reasonCode, reason)
+            : action === 'reactivate'
+              ? await reactivateMember(userId, reasonCode, reason)
+              : action === 'revoke'
+                ? await revokeMemberSessions(userId, reason)
+                : action === 'role'
+                  ? await assignRole(userId, role, reason)
+                  : action === 'republish-phone'
+                    ? await republishPhoneVerification(userId)
+                    : null;
 
     if (!outcome) back('Choose what to do.');
     if (outcome && !outcome.ok) {
@@ -94,7 +124,12 @@ export default async function MembersPage({
       return;
     }
 
-    redirect(query(`done=${encodeURIComponent(action)}`));
+    // 202 is a proposal: nothing has happened to the account yet. Read from the platform's answer,
+    // not from which action was asked for, so a change in what needs a second member of staff
+    // cannot make this page claim something happened that did not.
+    const proposed = outcome?.ok && outcome.status === 202;
+
+    redirect(query(`done=${encodeURIComponent(proposed ? `proposed-${action}` : action)}`));
   }
 
   return (
@@ -113,13 +148,16 @@ export default async function MembersPage({
         </p>
       ) : null}
 
-      {done ? (
+      {done && done.startsWith('proposed-') ? (
+        <p className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+          Proposed — a second member of staff must confirm. Nothing has changed on the account yet.{' '}
+          <Link href="/admin/account-actions" className="font-bold underline underline-offset-2">
+            Proposals waiting
+          </Link>
+        </p>
+      ) : done && DONE[done] ? (
         <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
-          {done === 'role'
-            ? 'Role changed — their sessions were signed out so the new one takes effect.'
-            : done === 'revoke'
-              ? 'Signed out of every device.'
-              : `Done — the account was ${done === 'disable' ? 'closed' : `${done}d`}.`}
+          {DONE[done]}
         </p>
       ) : null}
 
@@ -164,6 +202,7 @@ export default async function MembersPage({
         <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="space-y-6">
             <MemberCard member={member} />
+            {pending ? <PendingCard result={pending} /> : null}
             {can.history ? <HistoryCard events={history?.ok ? history.data : []} /> : null}
           </div>
 
@@ -182,22 +221,44 @@ export default async function MembersPage({
                 </legend>
                 <div className="mt-2 space-y-2">
                   {[
-                    ['suspend', 'Suspend', 'They cannot sign in until it lifts.', can.suspend],
-                    ['reinstate', 'Reinstate', 'Lift a suspension or a hard lock.', can.reinstate],
+                    [
+                      'suspend',
+                      'Propose a suspension',
+                      'A second member of staff must confirm it. Once suspended they reach only the suspension screen, where they can appeal.',
+                      can.suspend,
+                    ],
+                    ['reinstate', 'Reinstate', 'Lift a suspension or a hard lock. Takes effect at once.', can.reinstate],
                     [
                       'revoke',
                       'Sign out everywhere',
                       'Ends every session. They keep the account and can sign back in.',
                       can.revoke,
                     ],
-                    ['role', 'Change their role', 'Signs them out so it takes effect.', can.roles],
+                    [
+                      'role',
+                      'Change their role',
+                      'Signs them out so it takes effect. Granting Admin or Super admin is a proposal a second member of staff must confirm.',
+                      can.roles,
+                    ],
                     [
                       'republish-phone',
                       'Re-announce their verified phone',
                       'For accounts verified before Trust was told. Changes nothing here.',
                       can.republish,
                     ],
-                    ['disable', 'Close the account', 'The heaviest action here.', can.disable],
+                    member.accountStatus === 'Disabled'
+                      ? [
+                          'reactivate',
+                          'Propose reopening the account',
+                          'How a closed member’s appeal is honoured. A second member of staff must confirm it; they return at limited access.',
+                          can.disable,
+                        ]
+                      : [
+                          'disable',
+                          'Propose closing the account',
+                          'The heaviest action here. A second member of staff must confirm it.',
+                          can.disable,
+                        ],
                   ].map(([value, label, blurb, allowed]) =>
                     allowed ? (
                       <label
@@ -243,25 +304,61 @@ export default async function MembersPage({
                     ))}
                   </select>
                   <p className="mt-1 text-xs text-stone-500">
-                    Nobody can change their own role, and only a super admin can grant or remove
-                    that one.
+                    Nobody can change their own role or one at or above their rank, and only a
+                    super admin can grant that one. Granting{' '}
+                    {ROLES_NEEDING_SECOND_STAFF.join(' or ')} waits for a second member of staff.
                   </p>
                 </div>
               ) : null}
 
               <div>
                 <label
+                  htmlFor="reasonCode"
+                  className="block text-xs font-black uppercase tracking-wider text-stone-500"
+                >
+                  Reason code — to suspend, close or reopen
+                </label>
+                <select
+                  id="reasonCode"
+                  name="reasonCode"
+                  defaultValue=""
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+                >
+                  <option value="">Choose…</option>
+                  {MODERATION_REASONS.map((reason) => (
+                    <option key={reason.code} value={reason.code}>
+                      {reason.name} — the member reads “{reason.label}”
+                    </option>
+                  ))}
+                </select>
+                <RequiredWhen
+                  field="reasonCode"
+                  watch="action"
+                  when={['suspend', 'disable', 'reactivate']}
+                  hint="Suspending, closing and reopening need a reason code."
+                />
+              </div>
+
+              <div>
+                <label
                   htmlFor="reason"
                   className="block text-xs font-black uppercase tracking-wider text-stone-500"
                 >
-                  Reason — required to suspend or close
+                  Reason — required; at least {MINIMUM_NOTE_LENGTH} characters to suspend, close or
+                  reopen
                 </label>
                 <textarea
                   id="reason"
                   name="reason"
                   rows={2}
                   className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
-                  placeholder="What happened. Recorded with the decision; the member does not see it yet."
+                  placeholder="What happened, in words the member can act on. It is recorded with the action."
+                />
+                <RequiredWhen
+                  field="reason"
+                  watch="action"
+                  unless={['republish-phone']}
+                  hint="Every action on an account needs a reason."
                 />
               </div>
 
@@ -288,13 +385,67 @@ export default async function MembersPage({
                 type="submit"
                 className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-stone-800"
               >
-                Do it
+                Record it
               </button>
             </form>
           </Card>
         </div>
       ) : null}
     </>
+  );
+}
+
+/** What happened, for the actions that happen at once. Proposals have their own notice. */
+const DONE: Record<string, string> = {
+  role: 'Role changed — their sessions were signed out so the new one takes effect.',
+  revoke: 'Signed out of every device.',
+  reinstate: 'Reinstated.',
+  'republish-phone': 'Their verified phone was announced again. Nothing changed on the account.',
+};
+
+/**
+ * Proposals about this account still waiting for a second member of staff, so
+ * nobody proposes the same thing twice — the platform refuses a second one anyway.
+ */
+function PendingCard({
+  result,
+}: {
+  result: { ok: true; data: AccountActionProposal[] } | { ok: false; message: string; status: number };
+}) {
+  if (result.ok && result.data.length === 0) return null;
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between border-b border-stone-100 px-5 py-3">
+        <h2 className="text-sm font-bold text-stone-900">Waiting for a second member of staff</h2>
+        <Link
+          href="/admin/account-actions"
+          className="text-xs font-bold text-amber-700 underline-offset-2 hover:underline"
+        >
+          All proposals
+        </Link>
+      </div>
+      {!result.ok ? (
+        <p className="px-5 py-4 text-sm text-coral-700">{result.message}</p>
+      ) : (
+        <ul className="divide-y divide-stone-100">
+          {result.data.map((proposal) => (
+            <li key={proposal.id} className="px-5 py-3 text-sm">
+              <span className="font-semibold text-stone-900">
+                {PROPOSAL_KINDS[proposal.kind] ?? proposal.kind}
+                {proposal.role ? `: ${proposal.role}` : ''}
+              </span>
+              <span className="block text-xs text-stone-500">
+                {proposal.awaitsProposer
+                  ? 'Raised by the platform; nobody has taken it up yet'
+                  : `Proposed by ${proposal.proposedByName ?? 'a member of staff'}`}{' '}
+                · <When iso={proposal.createdAt} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

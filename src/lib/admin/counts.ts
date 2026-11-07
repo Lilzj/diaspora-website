@@ -1,3 +1,4 @@
+import { accountActions } from './account-actions';
 import { campaignQueue } from './advertising';
 import { communityLifeReports } from './events';
 import { jobReports } from './jobs';
@@ -117,6 +118,9 @@ const COUNTERS: Record<string, () => Promise<QueueCount>> = {
   '/admin/media': async () => fromList(await quarantine(), 50),
   '/admin/refunds': async () => fromList(await pendingRefunds(), 50),
   '/admin/advertising': async () => fromList(await campaignQueue(), 25),
+  // The page's default: what is waiting for a second member of staff.
+  '/admin/account-actions': async () =>
+    fromList(await accountActions({ status: 'Pending', limit: 100 }), 100),
 };
 
 /**

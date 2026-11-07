@@ -41,8 +41,16 @@ export const NAV: readonly NavSection[] = [
       {
         href: '/admin/members',
         label: 'Members',
-        blurb: 'Find an account, read its history, suspend, reinstate, sign out or close it.',
+        blurb: 'Find an account, read its history, reinstate or sign it out, and propose a suspension or closure.',
         needs: ['readAnyUser', 'suspendUser', 'reinstateUser', 'disableUser'],
+      },
+      {
+        // Listing needs identity:users:read; confirming also needs the action's own
+        // permission, which the platform checks and the page shows as its refusal.
+        href: '/admin/account-actions',
+        label: 'Account actions',
+        blurb: 'Suspensions, closures and Admin grants waiting for a second member of staff to confirm.',
+        needs: ['readAnyUser'],
       },
     ],
   },
@@ -54,7 +62,7 @@ export const NAV: readonly NavSection[] = [
       {
         href: '/admin/triage',
         label: 'Triage',
-        blurb: 'One queue across everything, priority first. What to look at next.',
+        blurb: 'Every case about members’ content, priority first. Where it is decided, and where a removal is confirmed.',
         needs: ['trustModerate'],
       },
       {
@@ -153,7 +161,7 @@ export const NAV: readonly NavSection[] = [
       {
         href: '/admin/providers',
         label: 'Providers',
-        blurb: 'Businesses members are sent to. Suspend, reinstate, and fill the carousel.',
+        blurb: 'Businesses members are sent to. Fill the carousel, and open a provider’s Trust case.',
         needs: ['providersAdminister'],
       },
     ],
