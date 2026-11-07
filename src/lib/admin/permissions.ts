@@ -98,6 +98,7 @@ export const PERMISSIONS = {
   operationsManage: 'platform:operations:manage',
   outboxRead: 'platform:outbox:read',
   outboxManage: 'platform:outbox:manage',
+  auditRead: 'platform:audit:read',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

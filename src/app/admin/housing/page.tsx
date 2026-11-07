@@ -9,7 +9,6 @@ import {
   moderateHousingListing,
   resolveHousingReport,
 } from '@/lib/admin/listings';
-import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,7 +85,8 @@ export default async function HousingModerationPage({
     const reason = String(formData.get('reason') ?? '').trim();
 
     if (!action) back('Choose what to do with the listing.');
-    if (action !== 'Clear' && !reason) back('Every action but a clear needs a reason on the trail.');
+    // Every action needs a reason, a clear included (7 Nov 2026). The backend refuses one without.
+    if (!reason) back('Every action needs a reason, a clear included. It is kept with the decision.');
 
     const outcome = await moderateHousingListing(listingId, action, reason);
 
@@ -260,14 +260,9 @@ export default async function HousingModerationPage({
                       <input
                         name="reason"
                         className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                        placeholder="Required for everything but a clear."
+                        placeholder="Required for every action, kept with the decision."
+                        required
                       />
-                    <RequiredWhen
-                      field="reason"
-                      watch="action"
-                      unless={['Clear']}
-                      hint="Every action but a clear needs a reason on the trail."
-                    />
                     </label>
 
                     <button

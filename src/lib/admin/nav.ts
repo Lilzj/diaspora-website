@@ -219,6 +219,12 @@ export const NAV: readonly NavSection[] = [
         blurb: 'Health, workers, feature flags and the message outbox.',
         needs: ['operationsRead', 'outboxRead'],
       },
+      {
+        href: '/admin/audit',
+        label: 'Audit trail',
+        blurb: 'Who did what, to what, and the reason they gave. Administrators only.',
+        needs: ['auditRead'],
+      },
     ],
   },
 ] as const;

@@ -11,7 +11,6 @@ import {
   moderateMarketplaceListing,
   resolveMarketplaceReport,
 } from '@/lib/admin/listings';
-import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,7 +87,8 @@ export default async function MarketplaceModerationPage({
 
     // The platform requires a reason for everything but a restore, and the seller
     // is told which of hide and suspend happened to them.
-    if (action !== 'Restore' && !reason) back('Everything but a restore needs a reason.');
+    // Every action needs a reason, a restore included (7 Nov 2026). The backend refuses one without.
+    if (!reason) back('Every action needs a reason, a restore included. It is kept with the decision.');
 
     const applied = await moderateMarketplaceListing(listingId, action, reason);
 
@@ -212,14 +212,9 @@ export default async function MarketplaceModerationPage({
                       <input
                         name="reason"
                         className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                        placeholder="Required for everything but a restore."
+                        placeholder="Required for every action, kept with the decision."
+                        required
                       />
-                    <RequiredWhen
-                      field="reason"
-                      watch="action"
-                      unless={['Restore']}
-                      hint="Everything but a restore needs a reason."
-                    />
                     </label>
 
                     <button

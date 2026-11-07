@@ -10,7 +10,6 @@ import {
   moderateJobPosting,
   resolveJobReport,
 } from '@/lib/admin/jobs';
-import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,7 +96,9 @@ export default async function JobsModerationPage({
     const reason = String(formData.get('reason') ?? '').trim();
 
     if (!action) back('Choose what to do with the advert.');
-    if (action !== 'Unhide' && !reason) back('Everything but lifting a hide needs a reason.');
+    // Every action needs a reason, lifting a hide included (7 Nov 2026). The backend refuses one
+    // without, and stores what is written with the record of who acted.
+    if (!reason) back('Every action needs a reason, lifting a hide included. It is kept with the decision.');
 
     const outcome = await moderateJobPosting(postingId, action, reason);
 
@@ -315,14 +316,9 @@ export default async function JobsModerationPage({
                         <input
                           name="reason"
                           className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
-                          placeholder="Required for everything but lifting a hide."
+                          placeholder="Required for every action, kept with the decision."
+                          required
                         />
-                      <RequiredWhen
-                        field="reason"
-                        watch="action"
-                        unless={['Unhide']}
-                        hint="Everything but lifting a hide needs a reason."
-                      />
                       </label>
 
                       <button

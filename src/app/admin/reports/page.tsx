@@ -51,11 +51,19 @@ export default async function ReportsPage({
   async function decideAction(formData: FormData): Promise<void> {
     'use server';
 
+    const reason = String(formData.get('reason') ?? '').trim();
+
+    // A decision on somebody's content needs a reason (7 Nov 2026). The backend refuses one without.
+    if (!reason) {
+      const { redirect } = await import('next/navigation');
+      redirect(`/admin/reports?error=${encodeURIComponent('A decision needs a reason. It is kept with the decision.')}`);
+    }
+
     const outcome = await decide({
       contentType: String(formData.get('contentType') ?? ''),
       contentId: String(formData.get('contentId') ?? ''),
       action: String(formData.get('action') ?? ''),
-      reason: String(formData.get('reason') ?? '').trim() || undefined,
+      reason,
       reportId: String(formData.get('reportId') ?? '') || undefined,
     });
 
@@ -200,7 +208,8 @@ function ReportCard({
             Reason
             <input
               name="reason"
-              placeholder="Why — recorded with the decision"
+              required
+              placeholder="Why — required, and recorded with the decision"
               className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
             />
           </label>
