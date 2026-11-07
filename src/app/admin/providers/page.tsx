@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { Card, Chip, Empty, Failure, PageHeader } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
-import { featuredProviders, providers, setProviderFeatured, setProviderStatus } from '@/lib/admin/providers';
+import { featuredProviders, moderateProvider, providers, setProviderFeatured } from '@/lib/admin/providers';
 import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
 export const dynamic = 'force-dynamic';
@@ -58,15 +58,19 @@ export default async function ProvidersPage({
     const intent = String(formData.get('intent') ?? '');
     const reason = String(formData.get('reason') ?? '').trim();
 
-    if (intent === 'suspend' && !reason) {
-      back('A suspension needs a reason. The owner is shown it.');
+    if ((intent === 'suspend' || intent === 'reinstate') && !reason) {
+      back(
+        intent === 'suspend'
+          ? 'A suspension needs a reason. The owner is shown it.'
+          : 'Reinstating needs a reason too. It is recorded with the decision.'
+      );
     }
 
     const outcome =
       intent === 'suspend'
-        ? await setProviderStatus(providerId, 'Suspended', reason)
+        ? await moderateProvider(providerId, 'Suspend', reason)
         : intent === 'reinstate'
-          ? await setProviderStatus(providerId, 'Active', reason)
+          ? await moderateProvider(providerId, 'Reinstate', reason)
           : intent === 'feature'
             ? await setProviderFeatured(providerId, true, reason)
             : intent === 'unfeature'
@@ -208,7 +212,7 @@ export default async function ProvidersPage({
                 <input type="hidden" name="providerId" value={provider.providerId} />
 
                 <label className="min-w-[16rem] flex-1 text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Reason — required to suspend, shown to the owner
+                  Reason — required to suspend or reinstate; a suspension&apos;s reason is shown to the owner
                   <input
                     name="reason"
                     className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium normal-case tracking-normal text-stone-800"
@@ -217,8 +221,8 @@ export default async function ProvidersPage({
                 <RequiredWhen
                   field="reason"
                   button="intent"
-                  when={['suspend']}
-                  hint="A suspension needs a reason. The owner is shown it."
+                  when={['suspend', 'reinstate']}
+                  hint="Suspending or reinstating needs a reason."
                 />
                 </label>
 

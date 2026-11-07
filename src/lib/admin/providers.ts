@@ -57,22 +57,26 @@ export async function featuredProviders(): Promise<ApiResult<ProviderPage>> {
 }
 
 /**
- * Moves a provider through its lifecycle.
+ * Suspends or reinstates a provider through the staff moderation route.
  *
  * <p>
- * <code>Suspended</code> is staff-only and <code>Closed</code> belongs to the
- * owner — the platform decides that in the handler, not at the route, so a
- * console sending the wrong one gets a refusal rather than a surprise.
+ * <b>Since 7 November 2026 staff never use the owner's status route.</b> The
+ * console used to suspend through <code>PUT /providers/{id}/status</code>, the
+ * same route the business itself uses, and the backend let staff through it.
+ * That shortcut is closed: the owner's route now refuses staff, and staff act
+ * through <code>POST /providers/moderation/{id}</code>, where a reason is
+ * required both ways. A suspension's reason is stored on the provider and its
+ * team sees it.
  * </p>
  */
-export async function setProviderStatus(
+export async function moderateProvider(
   providerId: string,
-  status: string,
-  reason?: string
+  action: 'Suspend' | 'Reinstate',
+  reason: string
 ): Promise<ApiResult<unknown>> {
-  return api(`/providers/${providerId}/status`, {
-    method: 'PUT',
-    body: { status, reason: reason || null },
+  return api(`/providers/moderation/${providerId}`, {
+    method: 'POST',
+    body: { action, reason },
   });
 }
 
