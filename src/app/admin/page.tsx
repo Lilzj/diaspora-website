@@ -28,7 +28,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function ConsoleHome() {
   const session = await requireStaff('/admin');
-  const sections = navFor(session.permissions);
+  const sections = navFor(session.permissions, session.role);
   const counts = await queueCounts(sections);
 
   return (

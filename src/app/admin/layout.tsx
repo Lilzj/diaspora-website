@@ -41,7 +41,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     return <>{children}</>;
   }
 
-  const sections = navFor(session.permissions);
+  const sections = navFor(session.permissions, session.role);
 
   return (
     <div className="min-h-dvh bg-stone-50">

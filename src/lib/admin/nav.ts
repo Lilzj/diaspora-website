@@ -15,6 +15,11 @@ export interface NavItem {
   /** One line, shown on the dashboard card. */
   blurb: string;
   needs: readonly PermissionKey[];
+  /**
+   * Roles it needs as well, for the platform's few role-gated routes (opening a
+   * community is the Admin or SuperAdmin role, not a permission). Absent means any.
+   */
+  roles?: readonly string[];
 }
 
 export interface NavSection {
@@ -70,6 +75,13 @@ export const NAV: readonly NavSection[] = [
         label: 'Community',
         blurb: 'Reported posts and comments, grouped by what they are about.',
         needs: ['communityModerationRead', 'communityModerate'],
+      },
+      {
+        href: '/admin/communities',
+        label: 'New communities',
+        blurb: 'Communities members have started, waiting for Diaspora to open them. Administrators only.',
+        needs: ['communityProgrammeRead'],
+        roles: ['Admin', 'SuperAdmin'],
       },
       {
         href: '/admin/housing',
@@ -238,9 +250,13 @@ export const NAV: readonly NavSection[] = [
 ] as const;
 
 /** The sections this session can actually work, with their empty sections dropped. */
-export function navFor(permissions: readonly string[]): NavSection[] {
+export function navFor(permissions: readonly string[], role?: string | null): NavSection[] {
+  const held = (role ?? '').toLowerCase();
+  const hasRole = (item: NavItem) =>
+    !item.roles || item.roles.some((entry) => entry.toLowerCase() === held);
+
   return NAV.map((section) => ({
     ...section,
-    items: section.items.filter((item) => holdsAny(permissions, item.needs)),
+    items: section.items.filter((item: NavItem) => holdsAny(permissions, item.needs) && hasRole(item)),
   })).filter((section) => section.items.length > 0);
 }

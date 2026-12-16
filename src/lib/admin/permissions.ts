@@ -35,6 +35,9 @@ export const PERMISSIONS = {
   // ── Reports and content moderation, per module ────────────────────────
   communityModerationRead: 'community:moderation:read',
   communityModerate: 'community:moderate',
+  // Members hold this too. The review queue for new communities adds a role on top: see
+  // `roles` in nav.ts, and the platform's own Admin/SuperAdmin check on the route.
+  communityProgrammeRead: 'communities:programme:read',
   housingModerate: 'housing:moderate',
   marketplaceModerate: 'marketplace:moderate',
   guidesModerate: 'guides:moderate',

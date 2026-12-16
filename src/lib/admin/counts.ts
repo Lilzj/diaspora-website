@@ -1,5 +1,6 @@
 import { accountActions } from './account-actions';
 import { campaignQueue } from './advertising';
+import { PENDING_LIMIT, pendingCommunities } from './communities';
 import { communityLifeReports } from './events';
 import { jobReports } from './jobs';
 import { guideQueue, housingReports, marketplaceReports } from './listings';
@@ -109,6 +110,7 @@ const COUNTERS: Record<string, () => Promise<QueueCount>> = {
   '/admin/triage': async () => fromTotal(await triageQueue({})),
   // A list, not a page — see the note on `CursorPage` in `moderation`.
   '/admin/reports': async () => fromList(await moderationQueue({ limit: 25 }), 25),
+  '/admin/communities': async () => fromList(await pendingCommunities(PENDING_LIMIT), PENDING_LIMIT),
   '/admin/housing': async () => fromList(await housingReports({ openOnly: true }), 50),
   '/admin/marketplace': async () => fromPage(await marketplaceReports('Open'), 25),
   '/admin/guides': async () => fromPage(await guideQueue('Flagged'), 25),
