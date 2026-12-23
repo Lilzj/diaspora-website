@@ -83,7 +83,7 @@ export default async function VerificationQueuePage({
     <>
       <PageHeader
         title="Verification"
-        lead="Every verification the platform asks a person to judge — diaspora eligibility, identity documents, proof of address, country residency, and the rest. Taking one tells the team you have it."
+        lead="Every verification the platform asks a person to judge — diaspora eligibility, identity documents, proof of address, country residency, and the rest. Taking one tells the team you have it. Answered means that the member has sent what a reviewer asked for."
       />
 
       {error ? (
@@ -185,9 +185,17 @@ export default async function VerificationQueuePage({
                       ) : null}
                     </Td>
                     <Td>
-                      <Chip tone={item.status === 'NeedMoreInfo' ? 'warn' : 'info'}>
-                        {item.status}
-                      </Chip>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Chip tone={item.status === 'NeedMoreInfo' ? 'warn' : 'info'}>
+                          {item.status}
+                        </Chip>
+                        {item.answeredAt && item.status !== 'NeedMoreInfo' ? (
+                          <Chip tone="good">
+                            Answered&nbsp;
+                            <When iso={item.answeredAt} />
+                          </Chip>
+                        ) : null}
+                      </div>
                     </Td>
                     <Td>
                       <div className="flex items-center gap-1.5">

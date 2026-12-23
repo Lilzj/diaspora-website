@@ -77,6 +77,9 @@ seeing a door that will not open.
 Each of these is behaviour the platform has, that a moderator would not guess, and that the
 relevant page therefore says out loud.
 
+- **A check comes back by itself when the member answers.** Asking for more opens the member's form
+  again, and what they send goes on the same check. It returns to the queue as Pending and marked
+  Answered, for whoever takes it, with the whole time to review it again.
 - **Closing one marketplace report closes every open report on that listing.** A moderator looks at
   a listing, not at a report, and closing one of five would put the same listing back at the top of
   the queue four more times.

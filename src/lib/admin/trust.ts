@@ -31,6 +31,8 @@ export interface VerificationQueueItem {
   type: string;
   status: string;
   submittedAt: string;
+  /** When the member last sent what a reviewer had asked for. Null for a check that has not come back. */
+  answeredAt?: string | null;
   reviewDueAt: string | null;
   isOverdue: boolean;
   assignedReviewerId: string | null;
@@ -169,6 +171,21 @@ export interface VerificationDocument {
   uploadedAt: string;
 }
 
+/** `VerificationReviewResponse`: one step in the history of a check, with who took it and what they wrote. */
+export interface VerificationStep {
+  reviewId: string;
+  decidedBy: string | null;
+  fromStatus: string;
+  toStatus: string;
+  notes: string | null;
+  decidedAt: string;
+}
+
+/** The member sending what a reviewer had asked for. Nothing else moves a check this way. */
+export function isAnswer(step: VerificationStep): boolean {
+  return step.fromStatus === 'NeedMoreInfo' && step.toStatus === 'Pending';
+}
+
 export interface VerificationDetail {
   verification: {
     verificationId: string;
@@ -186,7 +203,12 @@ export interface VerificationDetail {
     expertiseAreas: string[];
     documentCount: number;
   };
+  /** The newest first. One that a later one replaced is still here, as `Superseded`. */
   documents: VerificationDocument[];
+  /** The oldest first. */
+  reviews: VerificationStep[];
+  /** Staff only. What the member wrote when they asked for the check. */
+  supportingNotes?: string | null;
   /** Staff only. Null when the name cannot be resolved. */
   memberName?: string | null;
   /** Staff only. Signed, valid for ten minutes; null when no selfie was taken. */
