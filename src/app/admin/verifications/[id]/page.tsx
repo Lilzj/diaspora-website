@@ -290,7 +290,10 @@ export default async function ReviewVerificationPage({
               <div className="mt-2 space-y-2">
                 {[
                   ['Approve', 'The claim holds. This changes what the member may do.'],
-                  ['PartiallyApprove', 'Some of the claim holds.'],
+                  [
+                    'PartiallyApprove',
+                    'Some of the claim holds. The member gets nothing yet, so tell them what is missing.',
+                  ],
                   ['NeedMoreInfo', 'Ask for more — the only outcome that can be undone.'],
                   ['Reject', 'The claim does not hold. Recorded against the member.'],
                   ['Escalate', 'Send it to somebody more senior.'],
@@ -305,7 +308,7 @@ export default async function ReviewVerificationPage({
                       name="decision"
                       value={value}
                       required
-                      className="mt-0.5 h-4 w-4"
+                      className="mt-0.5 h-4 w-4 shrink-0"
                     />
                     <span>
                       <span className="block text-sm font-bold text-stone-900">{value}</span>
