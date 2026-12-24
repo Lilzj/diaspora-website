@@ -130,16 +130,34 @@ export function Td({
   );
 }
 
-/** A date a person can read, with the exact value on hover for when it matters. */
-export function When({ iso }: { iso: string | null | undefined }) {
+const DAY = 86_400_000;
+
+/** The midnight that began the day, where this console runs. */
+const dayOf = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+
+/**
+ * A date a person can read, with the exact value on hover for when it matters.
+ *
+ * <p>
+ * One that lies ahead is counted in calendar days: "tomorrow" is the next day, not the next 24 hours.
+ * <code>byDate</code> names the day instead of counting to it, for after "until" or "from", where
+ * "in 3 days" does not read.
+ * </p>
+ */
+export function When({ iso, byDate = false }: { iso: string | null | undefined; byDate?: boolean }) {
   if (!iso) return <span className="text-stone-400">—</span>;
 
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return <span className="text-stone-400">—</span>;
 
-  const days = Math.floor((Date.now() - at.getTime()) / 86_400_000);
+  // Rounded, because a day on which the clocks change has 23 or 25 hours.
+  const ahead = Math.round((dayOf(at) - dayOf(new Date())) / DAY);
+  const days = Math.floor((Date.now() - at.getTime()) / DAY);
+  const date = at.toLocaleDateString('en-GB');
   const label =
-    days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 30 ? `${days} days ago` : at.toLocaleDateString('en-GB');
+    ahead === 1 ? 'tomorrow'
+    : ahead > 1 ? (ahead < 30 && !byDate ? `in ${ahead} days` : date)
+    : days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 30 ? `${days} days ago` : date;
 
   return (
     <time dateTime={iso} title={at.toLocaleString('en-GB')} className="tabular-nums">

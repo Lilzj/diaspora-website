@@ -147,11 +147,11 @@ export default async function MoneyPage() {
                       {policy.isActive ? 'current' : 'superseded'}
                     </Chip>
                     <p className="mt-0.5 text-xs text-stone-500">
-                      from <When iso={policy.effectiveFrom} />
+                      from <When iso={policy.effectiveFrom} byDate />
                       {policy.effectiveTo ? (
                         <>
                           {' to '}
-                          <When iso={policy.effectiveTo} />
+                          <When iso={policy.effectiveTo} byDate />
                         </>
                       ) : null}
                     </p>

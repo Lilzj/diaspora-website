@@ -113,11 +113,11 @@ export default async function AdvertisingPage({
                   <p className="mt-2 text-base font-bold text-stone-900">{campaign.name}</p>
                   <p className="mt-0.5 text-xs text-stone-500">
                     Submitted <When iso={campaign.submittedAt ?? campaign.createdAt} /> · runs from{' '}
-                    <When iso={campaign.startsAt} />
+                    <When iso={campaign.startsAt} byDate />
                     {campaign.endsAt ? (
                       <>
                         {' '}
-                        to <When iso={campaign.endsAt} />
+                        to <When iso={campaign.endsAt} byDate />
                       </>
                     ) : (
                       ' with no end date'

@@ -477,7 +477,7 @@ function MemberCard({ member }: { member: AdminMember }) {
           ['Last signed in', <When key="l" iso={member.lastLoginAt} />],
           ...(member.statusReason ? [['Status reason', member.statusReason]] : []),
           ...(member.suspendedUntil
-            ? [['Suspended until', <When key="s" iso={member.suspendedUntil} />]]
+            ? [['Suspended until', <When key="s" iso={member.suspendedUntil} byDate />]]
             : []),
         ].map(([label, value]) => (
           <div key={String(label)} className="flex gap-4 px-5 py-2.5 text-sm">
