@@ -186,6 +186,24 @@ export function isAnswer(step: VerificationStep): boolean {
   return step.fromStatus === 'NeedMoreInfo' && step.toStatus === 'Pending';
 }
 
+/** How the platform begins the note for the team, in a step that also has what the member was told. */
+const TEAM_NOTE = '\n\nNote for the team: ';
+
+/**
+ * The two texts that a step can have: what the member was told or wrote, and the reviewer's note for the team.
+ *
+ * <p>
+ * An answer is never divided. It is in the member's own words, and they could write that line too.
+ * </p>
+ */
+export function stepTexts(step: VerificationStep): { words: string | null; teamNote: string | null } {
+  const at = isAnswer(step) ? -1 : (step.notes?.indexOf(TEAM_NOTE) ?? -1);
+
+  return step.notes === null || at < 0
+    ? { words: step.notes, teamNote: null }
+    : { words: step.notes.slice(0, at), teamNote: step.notes.slice(at + TEAM_NOTE.length) };
+}
+
 export interface VerificationDetail {
   verification: {
     verificationId: string;

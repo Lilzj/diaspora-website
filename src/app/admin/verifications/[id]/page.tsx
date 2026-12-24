@@ -11,6 +11,7 @@ import {
   rejectionLabel,
   reapplyVerificationOutcome,
   reviewVerification,
+  stepTexts,
   verification,
 } from '@/lib/admin/trust';
 import { RequiredWhen } from '@/components/admin/RequiredWhen';
@@ -78,8 +79,11 @@ export default async function ReviewVerificationPage({
 
     const decision = String(formData.get('decision') ?? '');
     const rejectionReason = String(formData.get('rejectionReason') ?? '');
-    const details = String(formData.get('details') ?? '').trim();
-    const notes = String(formData.get('notes') ?? '').trim();
+    // A browser counts a line break as one character and sends two, so a text that filled its field was refused.
+    const written = (name: string): string =>
+      String(formData.get(name) ?? '').replace(/\r\n/g, '\n').trim();
+    const details = written('details');
+    const notes = written('notes');
 
     const back = (message: string): never =>
       redirect(`/admin/verifications/${id}?error=${encodeURIComponent(message)}`);
@@ -159,23 +163,32 @@ export default async function ReviewVerificationPage({
                 <h2 className="text-sm font-bold text-stone-900">Asked and answered</h2>
               </div>
               <ol className="divide-y divide-stone-100">
-                {exchange.map((step) => (
-                  <li key={step.reviewId} className="px-5 py-3.5 text-sm">
-                    <p className="text-stone-500">
-                      <span className="font-semibold text-stone-800">
-                        {isAnswer(step)
-                          ? 'The member answered'
-                          : `${step.decidedBy ?? 'A reviewer'} asked for more`}
-                      </span>{' '}
-                      · <When iso={step.decidedAt} />
-                    </p>
-                    {step.notes ? (
-                      <p className="mt-1.5 whitespace-pre-line leading-relaxed text-stone-800">
-                        {step.notes}
+                {exchange.map((step) => {
+                  const { words, teamNote } = stepTexts(step);
+
+                  return (
+                    <li key={step.reviewId} className="px-5 py-3.5 text-sm">
+                      <p className="text-stone-500">
+                        <span className="font-semibold text-stone-800">
+                          {isAnswer(step)
+                            ? 'The member answered'
+                            : `${step.decidedBy ?? 'A reviewer'} asked for more`}
+                        </span>{' '}
+                        · <When iso={step.decidedAt} />
                       </p>
-                    ) : null}
-                  </li>
-                ))}
+                      {words ? (
+                        <p className="mt-1.5 whitespace-pre-line leading-relaxed text-stone-800">
+                          {words}
+                        </p>
+                      ) : null}
+                      {teamNote ? (
+                        <p className="mt-2 whitespace-pre-line border-l-2 border-stone-200 pl-3 leading-relaxed text-stone-600">
+                          <span className="font-semibold">Note for the team:</span> {teamNote}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ol>
             </Card>
           ) : null}
@@ -406,8 +419,9 @@ export default async function ReviewVerificationPage({
                 id="details"
                 name="details"
                 rows={3}
+                maxLength={1000}
                 className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
-                placeholder="Plain words. This reaches the person who submitted it."
+                placeholder="Plain words. This reaches the person who submitted it. Up to 1,000 characters."
               />
             </div>
 
@@ -422,8 +436,9 @@ export default async function ReviewVerificationPage({
                 id="notes"
                 name="notes"
                 rows={2}
+                maxLength={950}
                 className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
-                placeholder="Stays internal."
+                placeholder="Stays internal. Up to 950 characters."
               />
             </div>
 
