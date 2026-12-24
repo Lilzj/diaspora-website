@@ -46,7 +46,7 @@ seeing a door that will not open.
 | Page | Needs | What it is for |
 | --- | --- | --- |
 | `/admin/verifications` | `trust:verification:review` | The ten kinds of verification, including proof of residence and diaspora eligibility. |
-| `/admin/appeals` | `trust:appeal:review` | Members contesting a verification, a removal, a suspension or a refusal to publish. |
+| `/admin/appeals` | `trust:appeal:review` | Members contesting a verification, a removal, a suspension, a refusal to publish, a hold on their points, or a decision about their wallet or a refund. Each one opens on a page of its own, with the photos that came with it. |
 | `/admin/members` | `identity:users:read` | Find an account, read its history, suspend, reinstate, sign out, close, or change its role. |
 | `/admin/reports` | `community:moderation:read` | Reported posts and comments, grouped by what they are about. |
 | `/admin/housing` | `housing:moderate` | Reports about rental listings, scams first. |
@@ -80,6 +80,14 @@ relevant page therefore says out loud.
 - **A check comes back by itself when the member answers.** Asking for more opens the member's form
   again, and what they send goes on the same check. It returns to the queue as Pending and marked
   Answered, for whoever takes it, with the whole time to review it again.
+- **A check under appeal is answered on the appeal, not on the check.** The answer there decides both:
+  approving the appeal approves the check. So the check's page points to the appeal instead of
+  offering the form.
+- **Opening an appeal is recorded, and its links last ten minutes.** The queue therefore only counts
+  the files. They are kept while the appeal is open and for 30 days after it is closed.
+- **The member is sent the answer to an appeal, but not word of an escalation.** The explanation of
+  both answers goes out in the notification. What is written when escalating is sent to nobody, and
+  the member can still read it.
 - **Closing one marketplace report closes every open report on that listing.** A moderator looks at
   a listing, not at a report, and closing one of five would put the same listing back at the top of
   the queue four more times.
