@@ -210,7 +210,9 @@ export default async function VerificationQueuePage({
                     </Td>
                     <Td className="tabular-nums">{item.documentCount}</Td>
                     <Td>
-                      {item.isOverdue ? (
+                      {item.status === 'NeedMoreInfo' ? (
+                        <span className="text-stone-500">Waiting for the member</span>
+                      ) : item.isOverdue ? (
                         <Chip tone="bad">Overdue</Chip>
                       ) : (
                         <When iso={item.reviewDueAt} />
