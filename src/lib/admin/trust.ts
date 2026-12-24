@@ -174,9 +174,12 @@ export interface VerificationDocument {
 /** `VerificationReviewResponse`: one step in the history of a check, with who took it and what they wrote. */
 export interface VerificationStep {
   reviewId: string;
+  /** The reviewer, or the name of the rule. Null when the reviewer's name is gone. */
   decidedBy: string | null;
   fromStatus: string;
   toStatus: string;
+  /** ManualReview, AutomaticApproval, AutomaticRejection or RoutedToReview. */
+  decisionMode: string;
   notes: string | null;
   decidedAt: string;
 }
@@ -184,6 +187,32 @@ export interface VerificationStep {
 /** The member sending what a reviewer had asked for. Nothing else moves a check this way. */
 export function isAnswer(step: VerificationStep): boolean {
   return step.fromStatus === 'NeedMoreInfo' && step.toStatus === 'Pending';
+}
+
+/** The outcome of an appeal, which the platform files as a review with this name. */
+const isAppealOutcome = (step: VerificationStep): boolean => step.decidedBy === 'appeal-outcome';
+
+/** What a step did, by the status it led to. */
+const STEPS: Record<string, string> = {
+  NeedMoreInfo: 'asked for more',
+  Approved: 'approved it',
+  PartiallyApproved: 'approved part of it',
+  Rejected: 'rejected it',
+  UnderInvestigation: 'escalated it',
+  Revoked: 'revoked it',
+  Expired: 'let it lapse',
+  ReverificationRequired: 'asked for a new check',
+};
+
+/** Who took a step, and what it did. */
+export function stepTitle(step: VerificationStep): string {
+  if (isAnswer(step)) return 'The member answered';
+  if (isAppealOutcome(step)) {
+    return `The appeal was ${step.toStatus === 'Approved' ? 'upheld' : 'not upheld'}`;
+  }
+
+  const who = step.decisionMode === 'ManualReview' ? (step.decidedBy ?? 'A reviewer') : 'The platform';
+  return `${who} ${STEPS[step.toStatus] ?? `moved it to ${step.toStatus}`}`;
 }
 
 /** How the platform begins the note for the team, in a step that also has what the member was told. */
@@ -197,6 +226,15 @@ const TEAM_NOTE = '\n\nNote for the team: ';
  * </p>
  */
 export function stepTexts(step: VerificationStep): { words: string | null; teamNote: string | null } {
+  // Nothing that a reviewer writes with these two reaches the member, so all of it is for the team.
+  if (
+    ['Approved', 'UnderInvestigation'].includes(step.toStatus) &&
+    step.decisionMode === 'ManualReview' &&
+    !isAppealOutcome(step)
+  ) {
+    return { words: null, teamNote: step.notes };
+  }
+
   const at = isAnswer(step) ? -1 : (step.notes?.indexOf(TEAM_NOTE) ?? -1);
 
   return step.notes === null || at < 0

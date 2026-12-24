@@ -12,6 +12,7 @@ import {
   reapplyVerificationOutcome,
   reviewVerification,
   stepTexts,
+  stepTitle,
   verification,
 } from '@/lib/admin/trust';
 import { RequiredWhen } from '@/components/admin/RequiredWhen';
@@ -122,11 +123,10 @@ export default async function ReviewVerificationPage({
   }
 
   const { verification: record, documents, reviews } = result.data;
-  const exchange = reviews.filter((step) => step.toStatus === 'NeedMoreInfo' || isAnswer(step));
 
   // What the last answer brought is new to the reviewer until somebody decides, or asks again.
   const newSince = ['Pending', 'UnderReview', 'UnderInvestigation'].includes(record.status)
-    ? exchange.findLast(isAnswer)?.decidedAt
+    ? reviews.findLast(isAnswer)?.decidedAt
     : undefined;
 
   return (
@@ -157,24 +157,20 @@ export default async function ReviewVerificationPage({
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <div className="space-y-6">
-          {exchange.length > 0 ? (
+          {reviews.length > 0 ? (
             <Card>
               <div className="border-b border-stone-100 px-5 py-3">
-                <h2 className="text-sm font-bold text-stone-900">Asked and answered</h2>
+                <h2 className="text-sm font-bold text-stone-900">History</h2>
               </div>
               <ol className="divide-y divide-stone-100">
-                {exchange.map((step) => {
+                {reviews.map((step) => {
                   const { words, teamNote } = stepTexts(step);
 
                   return (
                     <li key={step.reviewId} className="px-5 py-3.5 text-sm">
                       <p className="text-stone-500">
-                        <span className="font-semibold text-stone-800">
-                          {isAnswer(step)
-                            ? 'The member answered'
-                            : `${step.decidedBy ?? 'A reviewer'} asked for more`}
-                        </span>{' '}
-                        · <When iso={step.decidedAt} />
+                        <span className="font-semibold text-stone-800">{stepTitle(step)}</span> ·{' '}
+                        <When iso={step.decidedAt} />
                       </p>
                       {words ? (
                         <p className="mt-1.5 whitespace-pre-line leading-relaxed text-stone-800">
