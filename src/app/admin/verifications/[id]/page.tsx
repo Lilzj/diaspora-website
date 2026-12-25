@@ -3,6 +3,15 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { Card, Chip, Failure, PageHeader, When } from '@/components/admin/Shell';
+import {
+  checkLabel,
+  checkTitle,
+  documentLabel,
+  isAboutAPage,
+  subjectDetailsOf,
+  subjectLabel,
+  type SubjectDetail,
+} from '@/lib/admin/check-words';
 import { requirePermission } from '@/lib/admin/guard';
 import {
   REJECTION_REASONS,
@@ -14,6 +23,7 @@ import {
   stepTexts,
   stepTitle,
   verification,
+  type PageProof,
 } from '@/lib/admin/trust';
 import { RequiredWhen } from '@/components/admin/RequiredWhen';
 
@@ -122,7 +132,11 @@ export default async function ReviewVerificationPage({
     );
   }
 
-  const { verification: record, documents, reviews } = result.data;
+  const { verification: record, documents, reviews, subjectDetails, whatProvesIt } = result.data;
+  const aboutAPage = isAboutAPage(record.type);
+  const details = subjectDetails ? subjectDetailsOf(subjectDetails) : null;
+  const registeredName = details?.find(({ key }) => ['landlordName', 'sellerName'].includes(key))?.value;
+  const nameOnPage = record.type === 'Identity' ? null : record.subjectName;
 
   // What the last answer brought is new to the reviewer until somebody decides, or asks again.
   const newSince = ['Pending', 'UnderReview', 'UnderInvestigation'].includes(record.status)
@@ -131,7 +145,7 @@ export default async function ReviewVerificationPage({
 
   return (
     <>
-      <PageHeader title={`${record.type} verification`} lead={`Submission ${record.verificationId}`}>
+      <PageHeader title={checkTitle(record.type)} lead={`Submission ${record.verificationId}`}>
         <Link
           href="/admin/verifications"
           className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-bold text-stone-700 transition hover:bg-stone-100"
@@ -189,6 +203,24 @@ export default async function ReviewVerificationPage({
             </Card>
           ) : null}
 
+          {nameOnPage ? (
+            <Names
+              onPage={nameOnPage}
+              registered={record.type === 'PageName' ? undefined : registeredName}
+              proof={record.type === 'PageName' ? (result.data.provenBy ?? null) : undefined}
+              rule={record.type === 'PageName' ? whatProvesIt : undefined}
+            />
+          ) : null}
+
+          {subjectDetails ? (
+            <Subject
+              type={record.subjectType}
+              id={record.subjectId}
+              details={details}
+              text={subjectDetails}
+            />
+          ) : null}
+
           <Card>
             <div className="border-b border-stone-100 px-5 py-3">
               <h2 className="text-sm font-bold text-stone-900">What was submitted</h2>
@@ -202,18 +234,30 @@ export default async function ReviewVerificationPage({
                     <span className="block font-semibold">
                       {result.data.memberName ?? 'Name not available'}
                     </span>
+                    {result.data.memberNameNow ? (
+                      <span className="mt-0.5 block text-stone-600">
+                        That is the name they sent this under, and the one that an approval speaks
+                        for. They are called{' '}
+                        <bdi className="font-semibold">{result.data.memberNameNow}</bdi> now.
+                      </span>
+                    ) : null}
                     <code className="text-[11px] text-stone-400">{record.userId}</code>
                   </span>,
                 ],
                 ['Submitted', <When key="d" iso={record.submittedAt} />],
-                ['Nationality', record.nationality ?? '—'],
-                ['Country of residence', record.residenceCountry ?? '—'],
-                ['Country claimed', record.targetCountry ?? '—'],
-                ['Arrival', record.arrivalDate ?? '—'],
-                [
-                  'Expertise',
-                  record.expertiseAreas.length > 0 ? record.expertiseAreas.join(', ') : '—',
-                ],
+                // Claims about a person. A check on a page has none of them.
+                ...(aboutAPage
+                  ? []
+                  : [
+                      ['Nationality', record.nationality ?? '—'],
+                      ['Country of residence', record.residenceCountry ?? '—'],
+                      ['Country claimed', record.targetCountry ?? '—'],
+                      ['Arrival', record.arrivalDate ?? '—'],
+                      [
+                        'Expertise',
+                        record.expertiseAreas.length > 0 ? record.expertiseAreas.join(', ') : '—',
+                      ],
+                    ]),
                 [
                   'What they wrote',
                   <span key="w" className="whitespace-pre-line">
@@ -235,9 +279,17 @@ export default async function ReviewVerificationPage({
                 Documents ({documents.length})
               </h2>
             </div>
+            {whatProvesIt && record.type !== 'PageName' ? (
+              <div className="border-b border-stone-100 bg-stone-50 px-5 py-3.5 text-sm">
+                <h3 className="font-semibold text-stone-800">What proves it</h3>
+                <p className="mt-1 leading-relaxed text-stone-800">{whatProvesIt}</p>
+              </div>
+            ) : null}
             {documents.length === 0 ? (
               <p className="px-5 py-6 text-sm text-stone-500">
-                No document was attached to this submission.
+                {record.type === 'PageName'
+                  ? 'Nobody has to send a document for a name. If you cannot tell, choose NeedMoreInfo and say which document you want to see.'
+                  : 'No document was attached to this submission.'}
               </p>
             ) : (
               <ul className="divide-y divide-stone-100">
@@ -248,7 +300,7 @@ export default async function ReviewVerificationPage({
                     <li key={document.documentId} className="space-y-3 px-5 py-4 text-sm">
                       <div className="flex items-center justify-between gap-4">
                         <span className="font-semibold text-stone-800">
-                          {humanise(document.documentType)}
+                          {documentLabel(document.documentType)}
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">
                           {newSince && new Date(document.uploadedAt) >= new Date(newSince) ? (
@@ -276,7 +328,7 @@ export default async function ReviewVerificationPage({
                         </dd>
                       </dl>
 
-                      <MediaPreview url={link} label={`${humanise(document.documentType)} image`} />
+                      <MediaPreview url={link} label={`${documentLabel(document.documentType)} image`} />
                     </li>
                   );
                 })}
@@ -284,15 +336,16 @@ export default async function ReviewVerificationPage({
             )}
           </Card>
 
-          <Card>
-            <div className="border-b border-stone-100 px-5 py-3">
-              <h2 className="text-sm font-bold text-stone-900">Selfie</h2>
-            </div>
-            <div className="px-5 py-4">
-              {result.data.selfieUrl ? (
-                <MediaPreview url={platformLink(result.data.selfieUrl)} label="Selfie" />
-              ) : (
-                <p className="text-sm text-stone-500">No selfie was taken with this submission.</p>
+          {aboutAPage && !result.data.selfieUrl ? null : (
+            <Card>
+              <div className="border-b border-stone-100 px-5 py-3">
+                <h2 className="text-sm font-bold text-stone-900">Selfie</h2>
+              </div>
+              <div className="px-5 py-4">
+                {result.data.selfieUrl ? (
+                  <MediaPreview url={platformLink(result.data.selfieUrl)} label="Selfie" />
+                ) : (
+                  <p className="text-sm text-stone-500">No selfie was taken with this submission.</p>
               )}
               <p className="mt-3 text-xs text-stone-500">
                 Compare the face with the photograph on the document. Links expire after ten
@@ -300,9 +353,10 @@ export default async function ReviewVerificationPage({
               </p>
             </div>
           </Card>
+          )}
         </div>
 
-        {record.status === 'Approved' ? (
+        {record.status === 'Approved' && !aboutAPage ? (
           <Card>
             <div className="border-b border-stone-100 px-5 py-3">
               <h2 className="text-sm font-bold text-stone-900">Already decided</h2>
@@ -343,7 +397,12 @@ export default async function ReviewVerificationPage({
               </legend>
               <div className="mt-2 space-y-2">
                 {[
-                  ['Approve', 'The claim holds. This changes what the member may do.'],
+                  [
+                    'Approve',
+                    aboutAPage
+                      ? 'The claim holds. It counts for this page, and changes nothing else for the member.'
+                      : 'The claim holds. This changes what the member may do.',
+                  ],
                   [
                     'PartiallyApprove',
                     'Some of the claim holds. The member gets nothing yet, so tell them what is missing.',
@@ -390,7 +449,7 @@ export default async function ReviewVerificationPage({
                 className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
               >
                 <option value="">Not a rejection</option>
-                {REJECTION_REASONS.map((code) => (
+                {REJECTION_REASONS.filter((code) => code !== 'NAME_NOT_ACCEPTED' || nameOnPage).map((code) => (
                   <option key={code} value={code}>
                     {rejectionLabel(code)}
                   </option>
@@ -456,10 +515,142 @@ export default async function ReviewVerificationPage({
   );
 }
 
-/** `NationalId` → `National id`. The platform sends enum names. */
-function humanise(value: string): string {
-  const spaced = value.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+/**
+ * The name on a page beside the one that was proved, because an approval speaks for a name and not for whoever chose it.
+ *
+ * <p>
+ * `proof` is only there on a check of the name alone: the check behind the page, or null when none stands any more.
+ * </p>
+ */
+function Names({
+  onPage,
+  registered,
+  proof,
+  rule,
+}: {
+  onPage: string;
+  registered?: string;
+  proof?: PageProof | null;
+  rule?: string | null;
+}) {
+  return (
+    <Card>
+      <div className="border-b border-stone-100 px-5 py-3">
+        <h2 className="text-sm font-bold text-stone-900">The name</h2>
+      </div>
+      <dl className="grid gap-px bg-stone-100 sm:grid-cols-2">
+        <div className="bg-white px-5 py-4 text-sm">
+          <dt className="font-semibold text-stone-500">On the page</dt>
+          <dd className="mt-1 break-words text-base font-bold text-stone-900">
+            <bdi>{onPage}</bdi>
+          </dd>
+        </div>
+
+        {proof ? (
+          <div className="bg-white px-5 py-4 text-sm">
+            <dt className="font-semibold text-stone-500">
+              {proof.type === 'Identity' ? 'Proved for the person' : 'Proved for the business'}
+            </dt>
+            <dd className="mt-1 text-stone-600">
+              {proof.name ? (
+                <bdi className="block break-words text-base font-bold text-stone-900">{proof.name}</bdi>
+              ) : (
+                <span className="block text-stone-800">
+                  That check kept no name. If you cannot tell whose name this is, ask for a document.
+                </span>
+              )}
+              <span className="mt-1 block">
+                Approved <When iso={proof.approvedAt} />.{' '}
+                {/* The platform records each time staff open a check, so the page behind the link is not fetched ahead. */}
+                <Link
+                  href={`/admin/verifications/${proof.verificationId}`}
+                  prefetch={false}
+                  className="font-semibold text-amber-700 underline underline-offset-2"
+                >
+                  Open the {checkLabel(proof.type).toLowerCase()} check
+                </Link>
+              </span>
+            </dd>
+          </div>
+        ) : null}
+
+        {proof === null ? (
+          <div className="bg-white px-5 py-4 text-sm">
+            <dt className="font-semibold text-stone-500">Proved</dt>
+            <dd className="mt-1 text-stone-800">
+              Nothing any more. No approved check stands behind this page, so it gets no badge
+              whatever you decide about the name.
+            </dd>
+          </div>
+        ) : null}
+
+        {registered ? (
+          <div className="bg-white px-5 py-4 text-sm">
+            <dt className="font-semibold text-stone-500">Given as the registered name</dt>
+            <dd className="mt-1 break-words text-base font-bold text-stone-900">
+              <bdi>{registered}</bdi>
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+      {rule ? (
+        <p className="border-t border-stone-100 bg-stone-50 px-5 py-3.5 text-sm leading-relaxed text-stone-800">
+          {rule}
+        </p>
+      ) : null}
+      <p className="border-t border-stone-100 px-5 py-3 text-xs leading-relaxed text-stone-500">
+        An approval speaks for the name on the page as it is written here. When it changes, the new
+        one is read again.
+      </p>
+    </Card>
+  );
+}
+
+/** The page that a check is about: what the platform knows of it, one line each. */
+function Subject({
+  type,
+  id,
+  details,
+  text,
+}: {
+  type?: string | null;
+  id?: string | null;
+  details: SubjectDetail[] | null;
+  text: string;
+}) {
+  return (
+    <Card>
+      <div className="border-b border-stone-100 px-5 py-3">
+        <h2 className="text-sm font-bold text-stone-900">What it is about</h2>
+      </div>
+      {type || id ? (
+        <p className="border-b border-stone-100 px-5 py-3 text-sm">
+          {type ? <span className="block font-semibold text-stone-800">{subjectLabel(type)}</span> : null}
+          {id ? <code className="text-[11px] text-stone-400">{id}</code> : null}
+        </p>
+      ) : null}
+      {details ? (
+        <dl className="divide-y divide-stone-100">
+          {details.map(({ key, label, value }) => (
+            <div key={key} className="flex gap-4 px-5 py-2.5 text-sm">
+              <dt className="w-44 shrink-0 font-semibold text-stone-500">{label}</dt>
+              <dd className="min-w-0 break-words text-stone-800">
+                <bdi>{value}</bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <div className="px-5 py-3.5 text-sm">
+          <p className="break-words text-stone-800">{text}</p>
+          <p className="mt-2 text-xs text-stone-500">
+            This is the text as it came. It cannot be divided into lines safely, because something
+            that the member wrote in it looks like a line of its own.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
 }
 
 /**

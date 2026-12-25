@@ -92,6 +92,9 @@ relevant page therefore says out loud.
   which listing survives.
 - **Hiding takes a reason and lifting a hide does not.** Friction belongs on the restricting side of
   a moderation decision, never on the side that undoes it.
+- **An approval speaks for a name.** The queue has sixteen kinds of check, and one of them asks only about the
+  name on a landlord's or a seller's page. It usually has no document: the reviewer holds that name against
+  the one that was proved. When the name on the page changes, a new check comes.
 - **Verifying a notice is barred to the person who wrote it.** Anybody on the desk may transcribe a
   notice; confirming that an authority really said it is a separate grant, drawn at the role — Admin
   and SuperAdmin verify, a Moderator does not. A Moderator holding the verify permission reads that

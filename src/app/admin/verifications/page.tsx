@@ -3,10 +3,10 @@ import Link from 'next/link';
 
 import { Card, Chip, Empty, Failure, PageHeader, TableWrap, Td, Th, When } from '@/components/admin/Shell';
 import { requirePermission } from '@/lib/admin/guard';
+import { checkLabel, VERIFICATION_TYPES } from '@/lib/admin/check-words';
 import {
   assignVerification,
   VERIFICATION_STATUSES,
-  VERIFICATION_TYPES,
   verificationQueue,
 } from '@/lib/admin/trust';
 
@@ -83,7 +83,7 @@ export default async function VerificationQueuePage({
     <>
       <PageHeader
         title="Verification"
-        lead="Every verification the platform asks a person to judge — diaspora eligibility, identity documents, proof of address, country residency, and the rest. Taking one tells the team you have it. Answered means that the member has sent what a reviewer asked for."
+        lead="Every verification the platform asks a person to judge — diaspora eligibility, identity documents, proof of address, country residency, homes and items for sale, the names on landlords' and sellers' pages, and the rest. Taking one tells the team you have it. Answered means that the member has sent what a reviewer asked for."
       />
 
       {error ? (
@@ -179,7 +179,7 @@ export default async function VerificationQueuePage({
                       <When iso={item.submittedAt} />
                     </Td>
                     <Td>
-                      <span className="font-semibold text-stone-900">{item.type}</span>
+                      <span className="font-semibold text-stone-900">{checkLabel(item.type)}</span>
                       {item.targetCountry ? (
                         <span className="ml-1.5 text-stone-500">{item.targetCountry}</span>
                       ) : null}

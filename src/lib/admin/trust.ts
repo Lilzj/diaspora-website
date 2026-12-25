@@ -44,26 +44,6 @@ export interface VerificationQueueItem {
 }
 
 /**
- * `VerificationType` — all ten, and what each one is a claim about.
- *
- * The first cut of this list held four, read from a truncated view of the enum,
- * so a reviewer could not filter to proof of address or to the diaspora
- * eligibility check at all — the two that most need a person.
- */
-export const VERIFICATION_TYPES = [
-  { value: 'Diaspora', label: 'Diaspora eligibility', blurb: 'Nationality differs from country of residence — the core check.' },
-  { value: 'Identity', label: 'Identity', blurb: 'Government ID plus a biometric selfie match.' },
-  { value: 'Residence', label: 'Proof of address', blurb: 'An address, distinct from country-level residency.' },
-  { value: 'Country', label: 'Country residency', blurb: 'Residency in a specific country community.' },
-  { value: 'Professional', label: 'Professional', blurb: 'A professional credential or employment.' },
-  { value: 'Business', label: 'Business', blurb: 'Business registration.' },
-  { value: 'Organization', label: 'Organisation', blurb: "A community organisation's legitimacy." },
-  { value: 'Embassy', label: 'Embassy', blurb: 'An embassy or consulate endorsement.' },
-  { value: 'Phone', label: 'Phone', blurb: 'Phone possession. Owned by Identity, mirrored here.' },
-  { value: 'Email', label: 'Email', blurb: 'Email possession. Owned by Identity, mirrored here.' },
-] as const;
-
-/**
  * `VerificationStatus`. The first four are what a queue item waits as; the rest
  * are outcomes, kept so a reviewer can look back at what was decided.
  */
@@ -115,6 +95,7 @@ export const REJECTION_REASONS = [
   'NOT_DIASPORA_ELIGIBLE',
   'SUSPECTED_FRAUD',
   'DUPLICATE_SUBMISSION',
+  'NAME_NOT_ACCEPTED',
 ] as const;
 
 /** Rejection codes are shouted constants on the wire; people read words. */
@@ -242,6 +223,16 @@ export function stepTexts(step: VerificationStep): { words: string | null; teamN
     : { words: step.notes.slice(0, at), teamNote: step.notes.slice(at + TEAM_NOTE.length) };
 }
 
+/** `PageProofResponse`: who or what is behind a page, by the check that proved it. */
+export interface PageProof {
+  verificationId: string;
+  /** `Identity` for a page run by a person, and `Business` for one run by a business. */
+  type: string;
+  /** The name it was approved under. Null when it was approved before names were kept. */
+  name?: string | null;
+  approvedAt: string;
+}
+
 export interface VerificationDetail {
   verification: {
     verificationId: string;
@@ -258,6 +249,15 @@ export interface VerificationDetail {
     arrivalDate: string | null;
     expertiseAreas: string[];
     documentCount: number;
+    /** What the check is about when it is not about the member, such as `HousingListing`. */
+    subjectType?: string | null;
+    /** Which one: the page's identifier. */
+    subjectId?: string | null;
+    /**
+     * The name that is being checked: the one the page shows, or on an identity check what the member was called when
+     * they sent it. An approval speaks for this name only. Not there on a check from before names were kept.
+     */
+    subjectName?: string | null;
   };
   /** The newest first. One that a later one replaced is still here, as `Superseded`. */
   documents: VerificationDocument[];
@@ -265,8 +265,16 @@ export interface VerificationDetail {
   reviews: VerificationStep[];
   /** Staff only. What the member wrote when they asked for the check. */
   supportingNotes?: string | null;
-  /** Staff only. Null when the name cannot be resolved. */
+  /** Staff only. What is known about the page, as one text. `subjectDetailsOf` divides it. */
+  subjectDetails?: string | null;
+  /** What proves a claim of this kind, in the words that whoever asked was given. */
+  whatProvesIt?: string | null;
+  /** Staff only. Null when the name cannot be resolved. On an identity check, the name they sent it under. */
   memberName?: string | null;
+  /** Staff only. What the member is called now, when they changed their name after they sent an identity check. */
+  memberNameNow?: string | null;
+  /** Staff only. On a check of the name on a page, the check that stands behind the page. Null when none stands. */
+  provenBy?: PageProof | null;
   /** Staff only. Signed, valid for ten minutes; null when no selfie was taken. */
   selfieUrl?: string | null;
 }
