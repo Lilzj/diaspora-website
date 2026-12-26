@@ -55,6 +55,21 @@ function platformPermissions(directory, found = new Set()) {
     )) {
       found.add(value);
     }
+
+    // Some modules compose their permissions from a prefix in the same file —
+    // `Read = Prefix + ":programme:read"` with `Prefix = "communities"` — and a
+    // pattern that read only whole literals reported every one of them as
+    // nonexistent (all nine of Community Programme's, found 16 Dec 2026).
+    const constants = new Map();
+    for (const [, name, value] of source.matchAll(/const\s+string\s+(\w+)\s*=\s*"([^"]*)"\s*;/g)) {
+      constants.set(name, value);
+    }
+    for (const [, prefix, rest] of source.matchAll(
+      /public\s+const\s+string\s+\w+\s*=\s*(\w+)\s*\+\s*"([^"]*)"\s*;/g
+    )) {
+      const value = constants.has(prefix) ? constants.get(prefix) + rest : null;
+      if (value && /^[a-z][a-z0-9.-]*(?::[a-z0-9.-]+)+$/.test(value)) found.add(value);
+    }
   }
 
   return found;
