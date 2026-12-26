@@ -48,6 +48,7 @@ seeing a door that will not open.
 | `/admin/verifications` | `trust:verification:review` | The ten kinds of verification, including proof of residence and diaspora eligibility. |
 | `/admin/appeals` | `trust:appeal:review` | Members contesting a verification, a removal, a suspension or a refusal to publish. |
 | `/admin/members` | `identity:users:read` | Find an account, read its history, suspend, reinstate, sign out, close, or change its role. |
+| `/admin/creator-applications` | `creator:verification:review` | Creators who ask to be verified, and their appeals against a refusal. |
 | `/admin/reports` | `community:moderation:read` | Reported posts and comments, grouped by what they are about. |
 | `/admin/housing` | `housing:moderate` | Reports about rental listings, scams first. |
 | `/admin/marketplace` | `marketplace:moderate` | Reports about things members are selling. |
@@ -130,6 +131,14 @@ relevant page therefore says out loud.
 - **One decision closes every open report about the same job advert**, as in marketplace. The
   employer's upheld-report count across all their adverts is on every card, because a pattern of
   charging candidates is what recruitment fraud looks like and it is invisible on one card.
+- **Taking up a creator's application reserves it for nobody.** It is the step the platform wants
+  before an approval or a refusal, and another reviewer can still decide it.
+- **Approving a creator does not check the requirements again.** That happened when they applied. The
+  page counts them as they are today, and says so when one is no longer met.
+- **A creator can appeal once, and never to whoever refused them.** After a suspension they can
+  neither appeal nor apply again, and nothing in the console lifts it. They can still publish.
+- **The day a creator should answer by does nothing when it passes.** The creator is shown it, and
+  the application waits until they answer.
 
 ## Words the platform parses
 
@@ -147,6 +156,7 @@ well, because three of them do not survive a guess:
 | Community report | `Approve`, `Reject`, `Hide`, `Archive`, `Pin`, `Unpin` |
 | Jobs posting | `Hide`, `Unhide`, `Flag`, `Note` — verbs, unlike community-life's states |
 | Insight | `Approve`, `Reject`, `Retire` |
+| Creator application | `review`, `more-information`, `approve`, `reject`, `suspend` |
 
 ## Gates
 

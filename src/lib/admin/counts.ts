@@ -10,6 +10,7 @@ import { neighbourhoodDashboard } from './neighbourhoods';
 import { noticeQueue } from './notices';
 import { pendingRefunds } from './refunds';
 import { appealQueue, triageQueue, verificationQueue } from './trust';
+import { CREATOR_QUEUE_LIMIT, creatorApplications } from './creator-applications';
 
 /**
  * How many are waiting, per queue — or an honest refusal to say.
@@ -106,6 +107,8 @@ const COUNTERS: Record<string, () => Promise<QueueCount>> = {
   // `pageSize: 1` because only the total is wanted; the items are thrown away.
   '/admin/verifications': async () => fromTotal(await verificationQueue({ pageSize: 1 })),
   '/admin/appeals': async () => fromTotal(await appealQueue({ page: 1 })),
+  '/admin/creator-applications': async () =>
+    fromList(await creatorApplications(), CREATOR_QUEUE_LIMIT),
   '/admin/triage': async () => fromTotal(await triageQueue({})),
   // A list, not a page — see the note on `CursorPage` in `moderation`.
   '/admin/reports': async () => fromList(await moderationQueue({ limit: 25 }), 25),
