@@ -346,18 +346,58 @@ export async function reviewVerification(
 export interface Appeal {
   appealId: string;
   type: string;
+  /** What is contested. For a `Verification` it is the check's id. */
   targetId: string;
   reason: string;
   status: string;
+  /**
+   * The answer, once there is one. Until then it holds the words the member reads
+   * while they wait, so it is never empty, and no sign that anybody has answered.
+   */
   explanation: string | null;
   isCorrectionRequest: boolean;
+  /** How many files came with it. It can be more than the platform can open. */
   evidenceCount: number;
   createdAt: string;
   resolvedAt: string | null;
 }
 
+/** `AppealReviewResponse`: one step in the history of an appeal, with who took it and what they wrote. */
+export interface AppealReview {
+  reviewId: string;
+  reviewerId: string | null;
+  fromStatus: string;
+  toStatus: string;
+  notes: string | null;
+  reviewedAt: string;
+}
+
+export interface AppealDetail {
+  appeal: Appeal;
+  /** The oldest first. */
+  reviews: AppealReview[];
+  /**
+   * A link to each file, in the order they were added. Signed, valid for ten
+   * minutes. A file that was deleted has none, nor has an attachment that was only
+   * ever the name of a file. Missing altogether from a platform that cannot open
+   * the files for staff yet (before backend #203).
+   */
+  evidenceUrls?: string[];
+}
+
 /** `AppealType` — what is being contested. */
-export const APPEAL_TYPES = ['Verification', 'Content', 'Suspension', 'Publishing'] as const;
+export const APPEAL_TYPES = [
+  { value: 'Verification', label: 'Verification' },
+  { value: 'Content', label: 'Content' },
+  { value: 'Suspension', label: 'Suspension' },
+  { value: 'Publishing', label: 'Publishing' },
+  { value: 'RewardHold', label: 'Points on hold' },
+  { value: 'Money', label: 'Wallet or refund' },
+] as const;
+
+export function appealTypeLabel(type: string): string {
+  return APPEAL_TYPES.find(({ value }) => value === type)?.label ?? type;
+}
 
 /** `AppealStatus`. The first three are open; the rest are outcomes. */
 export const APPEAL_STATUSES = [
@@ -368,6 +408,16 @@ export const APPEAL_STATUSES = [
   'Rejected',
   'Withdrawn',
 ] as const;
+
+/** Whether somebody still has to answer it. */
+export function isOpenAppeal(appeal: Appeal): boolean {
+  return ['Pending', 'UnderReview', 'Escalated'].includes(appeal.status);
+}
+
+/** Whether staff answered it. A member can withdraw one too, and that closes it with no answer. */
+export function isAnsweredAppeal(appeal: Appeal): boolean {
+  return ['Approved', 'Rejected'].includes(appeal.status);
+}
 
 /** The only three the review route accepts. */
 export const APPEAL_DECISIONS = ['Approve', 'Reject', 'Escalate'] as const;
@@ -400,6 +450,18 @@ export async function appealQueue(filters: {
   query.set('pageSize', '25');
 
   return api<PagedResult<Appeal>>(`/trust/appeals/queue?${query}`);
+}
+
+/**
+ * One appeal, with its history and a link to each file that came with it.
+ *
+ * <p>
+ * <b>For a reviewer who opens it, and never to fill a list.</b> The platform
+ * records each time staff read an appeal, and makes new links every time.
+ * </p>
+ */
+export async function appealDetail(id: string): Promise<ApiResult<AppealDetail>> {
+  return api<AppealDetail>(`/trust/appeals/${encodeURIComponent(id)}`);
 }
 
 /** Decides an appeal. The explanation is required — it is what the member reads. */

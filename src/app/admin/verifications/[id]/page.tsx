@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { MediaPreview } from '@/components/admin/MediaPreview';
 import { Card, Chip, Failure, PageHeader, When } from '@/components/admin/Shell';
 import {
   checkLabel,
@@ -13,6 +14,7 @@ import {
   type SubjectDetail,
 } from '@/lib/admin/check-words';
 import { requirePermission } from '@/lib/admin/guard';
+import { holds } from '@/lib/admin/permissions';
 import {
   REJECTION_REASONS,
   isAnswer,
@@ -52,11 +54,14 @@ export default async function ReviewVerificationPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; done?: string }>;
+  searchParams: Promise<{ error?: string; done?: string; appeal?: string }>;
 }) {
   const { id } = await params;
-  const { error, done } = await searchParams;
-  const { permitted } = await requirePermission('reviewVerification', `/admin/verifications/${id}`);
+  const { error, done, appeal } = await searchParams;
+  const { session, permitted } = await requirePermission(
+    'reviewVerification',
+    `/admin/verifications/${id}`
+  );
 
   if (!permitted) {
     return (
@@ -143,6 +148,11 @@ export default async function ReviewVerificationPage({
     ? reviews.findLast(isAnswer)?.decidedAt
     : undefined;
 
+  // While the check waits for the member, this is what they were asked for, and it is shown above.
+  const wasGivenReason =
+    record.status !== 'NeedMoreInfo' &&
+    Boolean(record.rejectionReasonCode || record.rejectionReasonDetails);
+
   return (
     <>
       <PageHeader title={checkTitle(record.type)} lead={`Submission ${record.verificationId}`}>
@@ -228,6 +238,25 @@ export default async function ReviewVerificationPage({
             <dl className="divide-y divide-stone-100">
               {[
                 ['Status', <Chip key="s">{record.status}</Chip>],
+                ...(wasGivenReason
+                  ? [
+                      [
+                        'Reason given',
+                        <span key="r">
+                          {record.rejectionReasonCode ? (
+                            <span className="block font-semibold">
+                              {rejectionLabel(record.rejectionReasonCode)}
+                            </span>
+                          ) : null}
+                          {record.rejectionReasonDetails ? (
+                            <span className="block whitespace-pre-line">
+                              {record.rejectionReasonDetails}
+                            </span>
+                          ) : null}
+                        </span>,
+                      ],
+                    ]
+                  : []),
                 [
                   'Member',
                   <span key="m" className="block">
@@ -385,7 +414,11 @@ export default async function ReviewVerificationPage({
           </Card>
         ) : null}
 
-        <Card>
+        <DecisionCard
+          appealed={record.status === 'Appealed'}
+          appeal={appeal}
+          mayAnswer={holds(session.permissions, 'reviewAppeal')}
+        >
           <div className="border-b border-stone-100 px-5 py-3">
             <h2 className="text-sm font-bold text-stone-900">Your decision</h2>
           </div>
@@ -509,7 +542,7 @@ export default async function ReviewVerificationPage({
               rejections cannot be taken back from here.
             </p>
           </form>
-        </Card>
+        </DecisionCard>
       </div>
     </>
   );
@@ -654,32 +687,55 @@ function Subject({
 }
 
 /**
- * One uploaded file, shown large enough to read a passport's data page.
+ * The decision, unless the member appealed the last one.
  *
  * <p>
- * Opens in a new tab at full size. Rendered as an image whatever the file is:
- * the app only uploads photographs, and a file that is not one shows its
- * alternative text with the link still working, which says what happened.
+ * That check is answered on its appeal, because the answer there decides both. So
+ * this points to the appeal instead of offering the form.
  * </p>
  */
-function MediaPreview({ url, label }: { url: string | null; label: string }) {
-  if (!url) {
-    return (
-      <p className="rounded-lg border border-dashed border-stone-300 px-3 py-4 text-xs text-stone-500">
-        The file cannot be shown: the platform did not return a link for it.
-      </p>
-    );
-  }
+function DecisionCard({
+  appealed,
+  appeal,
+  mayAnswer,
+  children,
+}: {
+  appealed: boolean;
+  /** The appeal the reviewer came from. The check itself does not say which it is. */
+  appeal?: string;
+  mayAnswer: boolean;
+  children: React.ReactNode;
+}) {
+  if (!appealed) return <Card>{children}</Card>;
 
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="block">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived link; next/image would cache it */}
-      <img
-        src={url}
-        alt={label}
-        className="max-h-96 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
-      />
-      <span className="mt-1 block text-xs font-semibold text-amber-700">Open full size</span>
-    </a>
+    <div>
+      <Card>
+        <div className="border-b border-stone-100 px-5 py-3">
+          <h2 className="text-sm font-bold text-stone-900">Under appeal</h2>
+        </div>
+        <div className="space-y-4 px-5 py-5 text-sm leading-relaxed text-stone-600">
+          <p>
+            The member appealed the decision on this check, so it is answered on the appeal and not
+            here.
+          </p>
+          {mayAnswer ? (
+            <Link
+              href={
+                appeal
+                  ? `/admin/appeals/${encodeURIComponent(appeal)}`
+                  : '/admin/appeals?type=Verification'
+              }
+              prefetch={false}
+              className="inline-block rounded-lg bg-stone-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-stone-800"
+            >
+              {appeal ? 'Back to the appeal' : 'See the appeals about checks'}
+            </Link>
+          ) : (
+            <p>Answering it needs trust:appeal:review, which your account does not hold.</p>
+          )}
+        </div>
+      </Card>
+    </div>
   );
 }
