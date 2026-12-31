@@ -511,6 +511,13 @@ export default async function ReviewVerificationPage({
                 className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
                 placeholder="Plain words. This reaches the person who submitted it. Up to 1,000 characters."
               />
+              {/* The four that the platform refuses without one. Approving and escalating need none. */}
+              <RequiredWhen
+                field="details"
+                watch="decision"
+                when={['PartiallyApprove', 'NeedMoreInfo', 'Reject', 'Revoke']}
+                hint="An explanation the member can act on is required."
+              />
             </div>
 
             <div>
