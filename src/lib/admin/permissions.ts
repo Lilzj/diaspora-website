@@ -32,6 +32,9 @@ export const PERMISSIONS = {
   manageQueue: 'trust:queue:manage',
   manageBadges: 'trust:badge:manage',
 
+  // ── The creator programme's own check, which is not one of Trust's ────
+  reviewCreatorApplications: 'creator:verification:review',
+
   // ── Reports and content moderation, per module ────────────────────────
   communityModerationRead: 'community:moderation:read',
   communityModerate: 'community:moderate',
@@ -130,6 +133,7 @@ export const STAFF_PERMISSIONS: readonly PermissionKey[] = [
   'readAnyUser',
   'reviewVerification',
   'reviewAppeal',
+  'reviewCreatorApplications',
   'trustModerate',
   'communityModerationRead',
   'housingModerate',

@@ -44,6 +44,12 @@ export const NAV: readonly NavSection[] = [
         needs: ['reviewAppeal'],
       },
       {
+        href: '/admin/creator-applications',
+        label: 'Creator applications',
+        blurb: 'Creators asking to be verified, and appeals against a refusal. The longest waiting first.',
+        needs: ['reviewCreatorApplications'],
+      },
+      {
         href: '/admin/members',
         label: 'Members',
         blurb: 'Find an account, read its history, reinstate or sign it out, and propose a suspension or closure.',
