@@ -14,16 +14,16 @@ export const metadata = { title: 'Refunds' };
  *
  * <p>
  * The only queue in this console where pressing a button moves money. Approving
- * refunds the payer in the same change — the platform calls the processor and
- * attaches the refund before the request returns, so there is no second step and
- * no way to approve provisionally.
+ * asks the payment provider to refund the payer before the request returns, so
+ * there is no second step and no way to approve provisionally. A provider that
+ * does not answer leaves the request here, and the platform's message says so:
+ * approving it again asks for that same refund.
  * </p>
  *
  * <p>
- * A note is required either way, and is recorded with the decision. It does
- * **not** reach the member yet: nothing sends a refund decision to anyone
- * (checked 6 Nov 2026), so an approved payer hears only that money came back
- * and a refused one hears nothing. The page says so rather than promising it.
+ * A note is required either way, and the member reads it: the platform sends
+ * them the decision with the note in it, and a refused member can appeal from
+ * the app. The page says so before anybody writes one.
  * </p>
  */
 export default async function RefundsPage({
@@ -55,7 +55,7 @@ export default async function RefundsPage({
     const approve = String(formData.get('approve') ?? '') === 'yes';
     const note = String(formData.get('note') ?? '').trim();
 
-    if (!note) back('The member is shown this note. Write one.');
+    if (!note) back('The member reads this note. Write one.');
 
     const outcome = await decideRefund(refundRequestId, approve, note);
 
@@ -87,8 +87,8 @@ export default async function RefundsPage({
       {done ? (
         <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700">
           {done === 'approved'
-            ? 'Approved, and the payer has been refunded.'
-            : 'Rejected and recorded. The member is not sent the decision yet.'}
+            ? 'Approved, and the payer has been refunded. The member is told, with your note.'
+            : 'Rejected. The member is told, with your note, and can appeal.'}
         </p>
       ) : null}
 
@@ -125,7 +125,7 @@ export default async function RefundsPage({
                 <input type="hidden" name="refundRequestId" value={request.refundRequestId} />
 
                 <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Note — recorded with the decision. The member does not see it yet
+                  Note — the member reads this
                   <input
                     name="note"
                     required
