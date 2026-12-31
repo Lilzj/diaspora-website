@@ -17,14 +17,20 @@
  *
  * Skips itself with a note, rather than failing, when the backend is not there:
  * the website builds on its own, and a check that cannot run is not a failure of
- * the thing being checked.
+ * the thing being checked. A path that was given and is not there does fail: CI
+ * gives one, and a skip there would look like a pass.
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const backend = resolve(process.argv[2] ?? '../diaspora-backend/src');
+const given = process.argv[2];
+const backend = resolve(given ?? '../diaspora-backend/src');
 
 if (!existsSync(backend)) {
+  if (given) {
+    console.error(`permission check: no backend at ${backend}`);
+    process.exit(1);
+  }
   console.log(`· permission check skipped: no backend at ${backend}`);
   process.exit(0);
 }
@@ -90,6 +96,11 @@ console.log(
   `\n${used.length - unknown.length} of ${used.length} permissions exist in the platform ` +
     `(${known.size} declared there).`
 );
+
+if (used.length === 0) {
+  console.error('\nNo permissions were read from the console, so nothing was checked.');
+  process.exit(1);
+}
 
 if (unknown.length > 0) {
   console.error('\nThese gate on strings the platform does not have, so they can only ever hide:');

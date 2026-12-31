@@ -20,6 +20,14 @@ npm run typecheck
 npm run lint
 ```
 
+## Checks
+
+`.github/workflows/ci.yml` runs on every pull request, on `master`, and every
+Monday: the npm audit, a scan of the whole history for secrets, the type check,
+lint, the build, and whether the platform has every permission and route the
+staff console uses. No check opens a page, so look at what you changed in a
+browser. Dependabot opens pull requests for newer packages on Mondays.
+
 ## Configuration
 
 Copy `.env.example` to `.env.local`. Everything is a `NEXT_PUBLIC_*` variable

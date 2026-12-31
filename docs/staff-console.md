@@ -190,9 +190,11 @@ That runs, in order:
   route table. A path the platform does not serve is a 404 the console renders as "The platform has
   no record of that", which is indistinguishable from an empty queue.
 
-Both checks skip themselves with a note when the backend is not checked out beside this repository,
-and both are mutation-checked: a single-character typo in a permission or a path makes them exit 1
-and name the file.
+Both checks skip themselves with a note when the backend is not checked out beside this repository.
+They fail when a path was given and nothing is there. Both are mutation-checked: a single-character
+typo in a permission or a path makes them exit 1 and name the file.
+
+`.github/workflows/ci.yml` runs all of these on every pull request, against the backend's `master`.
 
 And separately, because it writes to `.next`:
 

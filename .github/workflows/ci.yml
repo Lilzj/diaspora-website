@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Every Monday, because two of these checks can turn red without a change here:
+  # an advisory is published, or the platform drops a route the console calls.
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  # One job, so that a branch rule needs one name. Each step runs even when an
+  # earlier one failed: a new advisory must not hide a type error.
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The secret scan reads every commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Nothing is accepted here, unlike in the app, which carries a list. When a
+      # package pins an old version, `overrides` in package.json can replace it.
+      - name: Dependency audit
+        if: ${{ !cancelled() }}
+        run: npm audit
+
+      # The release file itself, held to the checksum published beside it.
+      - name: Install gitleaks
+        if: ${{ !cancelled() }}
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          # The linux_x64 line of gitleaks_8.30.1_checksums.txt.
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+
+      # gitleaks exits 0 when git itself fails, so this also fails on a shallow
+      # clone, on a logged error, and on a run that read no commits.
+      - name: Secret scan
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+            echo "::error::This clone is shallow, so the scan would read one commit. The checkout step needs fetch-depth: 0."
+            exit 1
+          fi
+          log="$RUNNER_TEMP/gitleaks.log"
+          status=0
+          "$RUNNER_TEMP/gitleaks" git --no-banner --no-color --redact --verbose \
+            --log-level info --log-opts=HEAD . > "$log" 2>&1 || status=$?
+          cat "$log"
+          if grep -Eq '^[0-9]{1,2}:[0-9]{2}[AP]M (ERR|FTL) ' "$log"; then
+            echo "::error::gitleaks logged an error above, so this scan may not have read the history."
+            exit 1
+          fi
+          scanned=$(sed -nE 's/^.* ([0-9]+) commits scanned\.$/\1/p' "$log")
+          if [ -z "$scanned" ] || [ "$scanned" -eq 0 ]; then
+            echo "::error::gitleaks did not report scanning any commit."
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::gitleaks found something shaped like a secret in the commits above. A real one is public already and must be replaced. For a made-up value, put a gitleaks:allow comment on its line."
+            exit "$status"
+          fi
+
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+      # Last, because it lands inside this folder, where the steps above would
+      # read the platform's files as ours.
+      - name: Check out the platform
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@v7
+        with:
+          repository: Lilzj/diaspora-backend
+          path: backend
+          sparse-checkout: src
+          persist-credentials: false
+
+      - name: Permissions the platform has
+        if: ${{ !cancelled() }}
+        run: npm run check:permissions -- backend/src
+
+      - name: Routes the platform serves
+        if: ${{ !cancelled() }}
+        run: npm run check:routes -- backend/src
