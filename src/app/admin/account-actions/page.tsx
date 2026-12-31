@@ -286,7 +286,7 @@ function ProposalCard({
             proposal.until ? (
               <>
                 {' · until '}
-                <When iso={proposal.until} />
+                <When iso={proposal.until} byDate />
               </>
             ) : (
               ' · until reviewed'

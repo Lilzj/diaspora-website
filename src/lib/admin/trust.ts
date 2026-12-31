@@ -31,6 +31,8 @@ export interface VerificationQueueItem {
   type: string;
   status: string;
   submittedAt: string;
+  /** When the member last sent what a reviewer had asked for. Null for a check that has not come back. */
+  answeredAt?: string | null;
   reviewDueAt: string | null;
   isOverdue: boolean;
   assignedReviewerId: string | null;
@@ -40,26 +42,6 @@ export interface VerificationQueueItem {
   submitterTier: string | null;
   submitterViolationCount: number;
 }
-
-/**
- * `VerificationType` — all ten, and what each one is a claim about.
- *
- * The first cut of this list held four, read from a truncated view of the enum,
- * so a reviewer could not filter to proof of address or to the diaspora
- * eligibility check at all — the two that most need a person.
- */
-export const VERIFICATION_TYPES = [
-  { value: 'Diaspora', label: 'Diaspora eligibility', blurb: 'Nationality differs from country of residence — the core check.' },
-  { value: 'Identity', label: 'Identity', blurb: 'Government ID plus a biometric selfie match.' },
-  { value: 'Residence', label: 'Proof of address', blurb: 'An address, distinct from country-level residency.' },
-  { value: 'Country', label: 'Country residency', blurb: 'Residency in a specific country community.' },
-  { value: 'Professional', label: 'Professional', blurb: 'A professional credential or employment.' },
-  { value: 'Business', label: 'Business', blurb: 'Business registration.' },
-  { value: 'Organization', label: 'Organisation', blurb: "A community organisation's legitimacy." },
-  { value: 'Embassy', label: 'Embassy', blurb: 'An embassy or consulate endorsement.' },
-  { value: 'Phone', label: 'Phone', blurb: 'Phone possession. Owned by Identity, mirrored here.' },
-  { value: 'Email', label: 'Email', blurb: 'Email possession. Owned by Identity, mirrored here.' },
-] as const;
 
 /**
  * `VerificationStatus`. The first four are what a queue item waits as; the rest
@@ -113,6 +95,7 @@ export const REJECTION_REASONS = [
   'NOT_DIASPORA_ELIGIBLE',
   'SUSPECTED_FRAUD',
   'DUPLICATE_SUBMISSION',
+  'NAME_NOT_ACCEPTED',
 ] as const;
 
 /** Rejection codes are shouted constants on the wire; people read words. */
@@ -169,6 +152,87 @@ export interface VerificationDocument {
   uploadedAt: string;
 }
 
+/** `VerificationReviewResponse`: one step in the history of a check, with who took it and what they wrote. */
+export interface VerificationStep {
+  reviewId: string;
+  /** The reviewer, or the name of the rule. Null when the reviewer's name is gone. */
+  decidedBy: string | null;
+  fromStatus: string;
+  toStatus: string;
+  /** ManualReview, AutomaticApproval, AutomaticRejection or RoutedToReview. */
+  decisionMode: string;
+  notes: string | null;
+  decidedAt: string;
+}
+
+/** The member sending what a reviewer had asked for. Nothing else moves a check this way. */
+export function isAnswer(step: VerificationStep): boolean {
+  return step.fromStatus === 'NeedMoreInfo' && step.toStatus === 'Pending';
+}
+
+/** The outcome of an appeal, which the platform files as a review with this name. */
+const isAppealOutcome = (step: VerificationStep): boolean => step.decidedBy === 'appeal-outcome';
+
+/** What a step did, by the status it led to. */
+const STEPS: Record<string, string> = {
+  NeedMoreInfo: 'asked for more',
+  Approved: 'approved it',
+  PartiallyApproved: 'approved part of it',
+  Rejected: 'rejected it',
+  UnderInvestigation: 'escalated it',
+  Revoked: 'revoked it',
+  Expired: 'let it lapse',
+  ReverificationRequired: 'asked for a new check',
+};
+
+/** Who took a step, and what it did. */
+export function stepTitle(step: VerificationStep): string {
+  if (isAnswer(step)) return 'The member answered';
+  if (isAppealOutcome(step)) {
+    return `The appeal was ${step.toStatus === 'Approved' ? 'upheld' : 'not upheld'}`;
+  }
+
+  const who = step.decisionMode === 'ManualReview' ? (step.decidedBy ?? 'A reviewer') : 'The platform';
+  return `${who} ${STEPS[step.toStatus] ?? `moved it to ${step.toStatus}`}`;
+}
+
+/** How the platform begins the note for the team, in a step that also has what the member was told. */
+const TEAM_NOTE = '\n\nNote for the team: ';
+
+/**
+ * The two texts that a step can have: what the member was told or wrote, and the reviewer's note for the team.
+ *
+ * <p>
+ * An answer is never divided. It is in the member's own words, and they could write that line too.
+ * </p>
+ */
+export function stepTexts(step: VerificationStep): { words: string | null; teamNote: string | null } {
+  // Nothing that a reviewer writes with these two reaches the member, so all of it is for the team.
+  if (
+    ['Approved', 'UnderInvestigation'].includes(step.toStatus) &&
+    step.decisionMode === 'ManualReview' &&
+    !isAppealOutcome(step)
+  ) {
+    return { words: null, teamNote: step.notes };
+  }
+
+  const at = isAnswer(step) ? -1 : (step.notes?.indexOf(TEAM_NOTE) ?? -1);
+
+  return step.notes === null || at < 0
+    ? { words: step.notes, teamNote: null }
+    : { words: step.notes.slice(0, at), teamNote: step.notes.slice(at + TEAM_NOTE.length) };
+}
+
+/** `PageProofResponse`: who or what is behind a page, by the check that proved it. */
+export interface PageProof {
+  verificationId: string;
+  /** `Identity` for a page run by a person, and `Business` for one run by a business. */
+  type: string;
+  /** The name it was approved under. Null when it was approved before names were kept. */
+  name?: string | null;
+  approvedAt: string;
+}
+
 export interface VerificationDetail {
   verification: {
     verificationId: string;
@@ -185,10 +249,32 @@ export interface VerificationDetail {
     arrivalDate: string | null;
     expertiseAreas: string[];
     documentCount: number;
+    /** What the check is about when it is not about the member, such as `HousingListing`. */
+    subjectType?: string | null;
+    /** Which one: the page's identifier. */
+    subjectId?: string | null;
+    /**
+     * The name that is being checked: the one the page shows, or on an identity check what the member was called when
+     * they sent it. An approval speaks for this name only. Not there on a check from before names were kept.
+     */
+    subjectName?: string | null;
   };
+  /** The newest first. One that a later one replaced is still here, as `Superseded`. */
   documents: VerificationDocument[];
-  /** Staff only. Null when the name cannot be resolved. */
+  /** The oldest first. */
+  reviews: VerificationStep[];
+  /** Staff only. What the member wrote when they asked for the check. */
+  supportingNotes?: string | null;
+  /** Staff only. What is known about the page, as one text. `subjectDetailsOf` divides it. */
+  subjectDetails?: string | null;
+  /** What proves a claim of this kind, in the words that whoever asked was given. */
+  whatProvesIt?: string | null;
+  /** Staff only. Null when the name cannot be resolved. On an identity check, the name they sent it under. */
   memberName?: string | null;
+  /** Staff only. What the member is called now, when they changed their name after they sent an identity check. */
+  memberNameNow?: string | null;
+  /** Staff only. On a check of the name on a page, the check that stands behind the page. Null when none stands. */
+  provenBy?: PageProof | null;
   /** Staff only. Signed, valid for ten minutes; null when no selfie was taken. */
   selfieUrl?: string | null;
 }
