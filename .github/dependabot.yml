@@ -1,0 +1,51 @@
+# Opens a pull request each Monday for packages that have a newer version.
+#
+# The versions under `ignore` cannot be taken by a package bump alone. Remove a
+# line when its reason is gone.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      # Released together, so they move together.
+      next:
+        patterns:
+          - next
+          - eslint-config-next
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+      # Only used while building and checking, so one pull request is enough.
+      tools:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # A new major of Next.js is a change of its own: no check here opens a page.
+      - dependency-name: next
+        versions: ['>=16']
+      - dependency-name: eslint-config-next
+        versions: ['>=16']
+      # eslint-config-next 15 supports ESLint up to 9.
+      - dependency-name: eslint
+        versions: ['>=10']
+      # typescript-eslint 8 supports TypeScript below 6.1.
+      - dependency-name: typescript
+        versions: ['>=6.1']
+      # Follows the Node.js version in ci.yml.
+      - dependency-name: '@types/node'
+        versions: ['>=23']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
